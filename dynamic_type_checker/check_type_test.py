@@ -75,7 +75,9 @@ from .utils import TypeAnnotation
             CustomMetaclassIsInstance,
             CustomMetaclassIsInstance(),
             False,
-            marks=pt.mark.xfail,  # see https://github.com/python/cpython/issues/144873
+            marks=pt.mark.xfail(
+                strict=False
+            ),  # see https://github.com/python/cpython/issues/144873
         ),
         (CustomMetaclassIsInstance, CustomMetaclassSubclassIsInstance(), False),
         (CustomMetaclassSubclassIsInstance, 2, True),
