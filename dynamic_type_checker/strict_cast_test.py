@@ -1,9 +1,11 @@
-from typing import Any
+from typing import Any, Literal
 
 from inline_snapshot import snapshot
 import pytest
 
+from .errors import MalformedTypeError
 from .strict_cast import StrictCastError, strict_cast
+from .test_utils import InvalidLiteral
 
 
 @pytest.mark.parametrize(
@@ -16,6 +18,8 @@ from .strict_cast import StrictCastError, strict_cast
         (object, type, True),
         (None, 2, False),
         (None, None, True),
+        (Literal[5, 10], 5, True),
+        (Literal[5, 10], 15, False),
     ],
 )
 def test_strict_cast(typ: Any, obj: object, succeeds: bool) -> None:
@@ -27,6 +31,12 @@ def test_strict_cast(typ: Any, obj: object, succeeds: bool) -> None:
         assert e.value.typ is typ
         assert e.value.obj is obj
         str(e.value)
+
+
+@pytest.mark.typed
+def test_strict_cast_invalid_type() -> None:
+    with pytest.raises(MalformedTypeError):
+        strict_cast(InvalidLiteral, 5)
 
 
 @pytest.mark.parametrize(
