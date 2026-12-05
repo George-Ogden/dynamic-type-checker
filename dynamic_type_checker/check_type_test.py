@@ -1,4 +1,5 @@
-# ruff: noqa: UP007, RUF038, PYI030
+# ruff: file-ignore[non-pep604-annotation-union, redundant-bool-literal, unnecessary-literal-union]
+# ty: ignore[invalid-type-form]
 import sys
 import types
 import typing
@@ -138,8 +139,8 @@ from .utils import TypeAnnotation
         (typing.Literal[Rotations.ROT180], 2, False),
         (typing.Literal[Rotations(0)], Rotations(0), True),
         (typing.Literal[Rotations(0)], Rotations(1), False),
-        (typing.Literal[None], None, True),  # noqa: PYI061
-        (typing.Literal[None], 1, False),  # noqa: PYI061
+        (typing.Literal[None], None, True),  # ruff: ignore[redundant-none-literal]
+        (typing.Literal[None], 1, False),  # ruff: ignore[redundant-none-literal]
         (typing.Literal[b"1234"], b"1234", True),
         (typing.Literal[b"1234"], "1234", False),
         (typing.Literal[b"1234"], int.from_bytes(b"1234"), False),

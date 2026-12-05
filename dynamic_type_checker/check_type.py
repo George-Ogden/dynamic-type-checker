@@ -1,5 +1,5 @@
 # mypy: disable-error-code="return"
-# ruff: noqa: RET503
+# ruff: file-ignore[implicit-return]
 import enum
 import types
 import typing

@@ -10,7 +10,7 @@ from . import strict_cast
 
 assert_type(strict_cast(int, 10), int)
 assert_type(strict_cast(str, ["a", "b"]), str)
-assert_type(strict_cast(float, 10.0), float)
+assert_type(strict_cast(float, 10.0), float)  # ty: ignore[type-assertion-failure]
 assert_type(strict_cast(list, cast(Sequence, [])), list)
 
 
