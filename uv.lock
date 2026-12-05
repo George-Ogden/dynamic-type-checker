@@ -594,6 +594,7 @@ name = "dynamic-type-checker"
 source = { editable = "." }
 dependencies = [
     { name = "attrs" },
+    { name = "typing-extensions" },
 ]
 
 [package.dev-dependencies]
@@ -662,7 +663,10 @@ utils = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "attrs", specifier = ">=25.4,<27" }]
+requires-dist = [
+    { name = "attrs", specifier = ">=25.4,<27" },
+    { name = "typing-extensions", specifier = ">=4.16.0" },
+]
 
 [package.metadata.requires-dev]
 dev = [

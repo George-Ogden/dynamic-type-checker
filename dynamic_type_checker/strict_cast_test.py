@@ -3,7 +3,7 @@ from typing import Any
 from inline_snapshot import snapshot
 import pytest
 
-from .strict_cast import generate_type_error, strict_cast
+from .strict_cast import StrictCastError, strict_cast
 
 
 @pytest.mark.parametrize(
@@ -20,9 +20,10 @@ def test_strict_cast(typ: Any, obj: object, succeeds: bool) -> None:
     if succeeds:
         assert strict_cast(typ, obj) is obj
     else:
-        with pytest.raises(TypeError) as e:
+        with pytest.raises(StrictCastError) as e:
             strict_cast(typ, obj)
-        assert str(e.value) == str(generate_type_error(typ, obj))
+        assert e.value.typ is typ
+        assert e.value.obj is obj
 
 
 @pytest.mark.parametrize(
@@ -36,6 +37,6 @@ def test_strict_cast(typ: Any, obj: object, succeeds: bool) -> None:
     ],
 )
 def test_generate_type_error(typ: Any, obj: object, error_msg: str) -> None:
-    error = generate_type_error(typ, obj)
+    error = StrictCastError(typ, obj)
     assert isinstance(error, TypeError)
     assert str(error) == error_msg
