@@ -1,4 +1,4 @@
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from inline_snapshot import snapshot
 import pytest
@@ -37,6 +37,12 @@ def test_strict_cast(typ: Any, obj: object, succeeds: bool) -> None:
 def test_strict_cast_invalid_type() -> None:
     with pytest.raises(MalformedTypeError):
         strict_cast(InvalidLiteral, 5)
+
+
+@pytest.mark.typed
+def test_strict_cast_unsupported_type() -> None:
+    with pytest.raises(NotImplementedError):
+        strict_cast(Annotated[str, "extra information"], "yes")
 
 
 @pytest.mark.parametrize(

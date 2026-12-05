@@ -32,6 +32,7 @@ def strict_cast(typ: Any, obj: object, /) -> Any:
     Raises a `StrictCastError` if `obj` is not of `type` `T`.
     Otherwise, return `obj`.
     If there is an issue with `typ`, a `MalformedTypeError` is raised.
+    If the type is not supported, a `NotImplementedError` is raised.
     """
     if check_type(typ, obj):
         return obj
