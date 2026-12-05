@@ -14,6 +14,8 @@ from .strict_cast import StrictCastError, strict_cast
         (float, "str", False),
         (bool, 10, False),
         (object, type, True),
+        (None, 2, False),
+        (None, None, True),
     ],
 )
 def test_strict_cast(typ: Any, obj: object, succeeds: bool) -> None:
@@ -24,6 +26,7 @@ def test_strict_cast(typ: Any, obj: object, succeeds: bool) -> None:
             strict_cast(typ, obj)
         assert e.value.typ is typ
         assert e.value.obj is obj
+        str(e.value)
 
 
 @pytest.mark.parametrize(
@@ -34,6 +37,7 @@ def test_strict_cast(typ: Any, obj: object, succeeds: bool) -> None:
         (list, (), snapshot("() is not an instance of 'list'.")),
         (tuple, [], snapshot("[] is not an instance of 'tuple'.")),
         (int, 1.5, snapshot("1.5 is not an instance of 'int'.")),
+        (None, None, snapshot("None is not an instance of 'None'.")),
     ],
 )
 def test_generate_type_error(typ: Any, obj: object, error_msg: str) -> None:

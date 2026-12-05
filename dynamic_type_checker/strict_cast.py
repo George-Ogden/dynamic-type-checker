@@ -12,7 +12,11 @@ class StrictCastError(DynamicTypeCheckingError):
         self.obj = obj
 
     def __str__(self) -> str:
-        return f"{self.obj!r} is not an instance of {self.typ.__name__!r}."  # ty: ignore[missing-attribute]
+        try:
+            type_name = self.typ.__name__  # ty: ignore[missing-attribute]
+        except AttributeError:
+            type_name = repr(self.typ)
+        return f"{self.obj!r} is not an instance of {type_name!r}."
 
 
 @overload
