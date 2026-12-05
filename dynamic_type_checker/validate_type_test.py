@@ -1,4 +1,5 @@
-# ruff: noqa: UP007
+# ruff: file-ignore[non-pep604-annotation-union]
+# ty: ignore[invalid-type-form,invalid-type-alias-type]
 import sys
 import typing
 from typing import Any, Literal, TypeAliasType

@@ -1,5 +1,6 @@
-# ruff: noqa: UP040
+# ruff: file-ignore[non-pep695-type-alias]
 # mypy: disable-error-code="misc,valid-type"
+# ty: ignore[invalid-type-form,cyclic-type-alias-definition]
 import enum
 from typing import Any, Literal, TypeAlias, TypeAliasType
 
@@ -7,7 +8,7 @@ from typing import Any, Literal, TypeAlias, TypeAliasType
 class EmptyClass: ...
 
 
-class OneFieldClass:  # noqa: B903
+class OneFieldClass:  # ruff: ignore[class-as-data-structure]
     def __init__(self, x: Any) -> None:
         self.x = x
 
