@@ -4,6 +4,7 @@ from typing_extensions import TypeForm
 
 from .check_type import check_type
 from .errors import DynamicTypeCheckingError
+from .utils import format_type
 
 
 class StrictCastError(DynamicTypeCheckingError):
@@ -12,11 +13,7 @@ class StrictCastError(DynamicTypeCheckingError):
         self.obj = obj
 
     def __str__(self) -> str:
-        try:
-            type_name = self.typ.__name__  # ty: ignore[missing-attribute]
-        except AttributeError:
-            type_name = repr(self.typ)
-        return f"{self.obj!r} is not an instance of {type_name!r}."
+        return f"`{self.obj}` is not an instance of `{format_type(self.typ)}`."
 
 
 @overload

@@ -2,25 +2,55 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 import functools
 import inspect
-from inspect import Parameter
+from inspect import Parameter, Signature
+import types
 
 from .check_type import check_type
 from .errors import DynamicTypeCheckingError
+from .utils import format_type
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=True)
 class InvalidArgument:
     parameter: Parameter
     argument: object
 
+    def __str__(self) -> str:
+        return f"{self.parameter.name!r} expected `{format_type(self.parameter.annotation)}`, got `{self.argument!r}`."
 
-class FunctionTypeCheckingError(DynamicTypeCheckingError): ...
+
+class FunctionTypeCheckingError(DynamicTypeCheckingError):
+    def __init__(self, function: types.FunctionType, *, extra_msg: str = "") -> None:
+        self.function = function
+
+    @property
+    def signature(self) -> Signature:
+        return inspect.signature(self.function)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, FunctionTypeCheckingError):
+            return self.function == other.function
+        return NotImplemented
 
 
-class FunctionArgumentsTypeCheckingError(DynamicTypeCheckingError):
-    def __init__(self, arguments: Iterable[InvalidArgument]) -> None:
+class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingError):
+    def __init__(self, function: types.FunctionType, arguments: Iterable[InvalidArgument]) -> None:
+        super().__init__(function)
         self.arguments = tuple(arguments)
         assert len(self.arguments) > 0
+
+    def __str__(self) -> str:
+        error_components = (
+            f"Error while type checking parameters of {self.function.__name__!r}:",
+            *(f"- {argument}" for argument in self.arguments),
+            f"Function signature is `{self.signature}`",
+        )
+        return str.join("\n", error_components)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, FunctionArgumentsTypeCheckingError):
+            return super().__eq__(other) and self.arguments == other.arguments
+        return NotImplemented
 
 
 def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
@@ -38,7 +68,7 @@ def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
             if not check_parameter(parameter, argument := binding.arguments[name])
         ]
         if invalid_arguments:
-            raise FunctionArgumentsTypeCheckingError(invalid_arguments)
+            raise FunctionArgumentsTypeCheckingError(f, invalid_arguments)
         return_value = f(*args, **kwargs)
         return return_value
 

@@ -89,25 +89,28 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             positional_only_arg_fn,
             (("4",), {}),
             FunctionArgumentsTypeCheckingError(
-                [InvalidArgument(Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), "4")]
+                positional_only_arg_fn,  # mypy: ignore[arg-type]
+                [InvalidArgument(Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), "4")],
             ),
         ),
         (
             keyword_arg_fn,
             ((), dict(idx="x", seq=(1, 2, 4))),
             FunctionArgumentsTypeCheckingError(
-                [InvalidArgument(Parameter("idx", Parameter.KEYWORD_ONLY, annotation=int), "x")]
+                keyword_arg_fn,  # mypy: ignore[arg-type]
+                [InvalidArgument(Parameter("idx", Parameter.KEYWORD_ONLY, annotation=int), "x")],
             ),
         ),
         (
             keyword_arg_fn,
             ((), dict(idx=3, seq=[1, 2])),
             FunctionArgumentsTypeCheckingError(
+                keyword_arg_fn,  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("seq", Parameter.KEYWORD_ONLY, annotation=tuple), [1, 2]
                     )
-                ]
+                ],
             ),
         ),
         (
@@ -119,6 +122,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             fully_mixed_function,
             ((1, 2), dict(keyword=4.0, mixed=3)),
             FunctionArgumentsTypeCheckingError(
+                fully_mixed_function,  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("pos_one", Parameter.POSITIONAL_ONLY, annotation=str), 1
@@ -126,7 +130,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                     InvalidArgument(
                         Parameter("pos_two", Parameter.POSITIONAL_ONLY, annotation=str), 2
                     ),
-                ]
+                ],
             ),
         ),
         (
@@ -138,6 +142,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             fully_mixed_function,
             (("one", "two"), dict(keyword=None, mixed=())),
             FunctionArgumentsTypeCheckingError(
+                fully_mixed_function,  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("mixed", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), ()
@@ -145,7 +150,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                     InvalidArgument(
                         Parameter("keyword", Parameter.KEYWORD_ONLY, annotation=float), None
                     ),
-                ]
+                ],
             ),
         ),
     ],
@@ -161,3 +166,37 @@ def test_type_check_function(
         assert type(e.value) is expected
     if isinstance(expected, FunctionTypeCheckingError):
         assert e.value == expected
+
+
+@pt.mark.parametrize(
+    "error, error_msg",
+    [
+        (
+            FunctionArgumentsTypeCheckingError(
+                positional_only_arg_fn,  # mypy: ignore[arg-type]
+                [InvalidArgument(Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), ())],
+            ),
+            snapshot(
+                "Error while type checking parameters of 'positional_only_arg_fn':↩ - 'x' expected `int`, got `()`.↩ Function signature is `(x: int, /) -> int`"
+            ),
+        ),
+        (
+            FunctionArgumentsTypeCheckingError(
+                fully_mixed_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("mixed", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), ()
+                    ),
+                    InvalidArgument(
+                        Parameter("keyword", Parameter.KEYWORD_ONLY, annotation=float), None
+                    ),
+                ],
+            ),
+            snapshot(
+                "Error while type checking parameters of 'fully_mixed_function':↩ - 'mixed' expected `int`, got `()`.↩ - 'keyword' expected `float`, got `None`.↩ Function signature is `(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
+            ),
+        ),
+    ],
+)
+def test_check_function_error_msg(error: FunctionTypeCheckingError, error_msg: str) -> None:
+    assert str(error).replace("\n", "↩ ") == error_msg
