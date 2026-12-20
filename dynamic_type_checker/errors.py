@@ -52,3 +52,10 @@ class CyclicTypeError(MalformedTypeError):
     def list_aliases(cls, aliases: Iterable[TypeAliasType]) -> str:
         [*first_types, last_type] = aliases
         return f"{str.join(', ', map(str, first_types))} and {last_type}"
+
+
+class UnknownTypeError(DynamicTypeCheckingError, NotImplementedError):
+    def __init__(self, typ: TypeAnnotation, obj: object) -> None:
+        super().__init__(f"Unable to type check {obj!r} due to unknown type {typ!r}.")
+        self.obj = obj
+        self.typ = typ

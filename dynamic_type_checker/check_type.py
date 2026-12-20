@@ -4,6 +4,8 @@ import enum
 import types
 import typing
 
+from .config import CONFIG
+from .errors import UnknownTypeError
 from .utils import TypeAnnotation, is_in
 from .validate_type import validate_type
 
@@ -16,7 +18,7 @@ def check_type(typ: TypeAnnotation, obj: object, /) -> bool:
     for sub_checker in _type_sub_checkers:
         if (type_check_result := sub_checker(typ, obj)) is not None:
             return type_check_result
-    raise NotImplementedError()
+    return check_unknown_type(typ, obj)
 
 
 def register_sub_checker[T: SubChecker](sub_checker: T) -> T:
@@ -76,3 +78,13 @@ def check_union_type(typ: object, obj: object, /) -> bool | None:
 def check_type_alias(typ: object, obj: object, /) -> bool | None:
     if isinstance(typ, typing.TypeAliasType):
         return check_type(typ.__value__, obj)
+
+
+def check_unknown_type(typ: TypeAnnotation, obj: object, /) -> bool:
+    match CONFIG.unknown_type_behaviour:
+        case "allow":
+            return True
+        case "disallow":
+            return False
+        case _:
+            raise UnknownTypeError(typ, obj)

@@ -3,11 +3,14 @@
 import sys
 import types
 import typing
+from unittest import mock
 
 from debug import pprint
 import pytest as pt
 
 from .check_type import check_type
+from .config import CONFIG, UnknownTypeBehaviour
+from .errors import UnknownTypeError
 from .test_utils import (
     AClassAlias,
     Bull,
@@ -190,3 +193,33 @@ def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:
     pprint(typ, prefix="typ = ", file=sys.stderr)
     pprint(obj, prefix="obj = ", file=sys.stderr)
     assert check_type(typ, obj) == succeeds
+
+
+@pt.mark.parametrize(
+    "typ, behaviour, obj, succeeds",
+    [
+        (typing.LiteralString, "raise", "", UnknownTypeError),
+        (typing.LiteralString, "allow", "", True),
+        (typing.LiteralString, "disallow", "", False),
+        (
+            typing.LiteralString,
+            "not an option",  # mypy: ignore[arg-type]
+            "",
+            UnknownTypeError,
+        ),
+    ],
+)
+def test_unknown_type_behaviours(
+    typ: TypeAnnotation,
+    behaviour: UnknownTypeBehaviour,
+    obj: object,
+    succeeds: bool | type[Exception],
+) -> None:
+    with mock.patch.object(CONFIG, "unknown_type_behaviour", behaviour):
+        if isinstance(succeeds, bool):
+            assert check_type(typ, obj) == succeeds
+        else:
+            error_type = succeeds
+            with pt.raises(error_type) as e:
+                assert check_type(typ, obj)
+            assert type(e.value) is error_type
