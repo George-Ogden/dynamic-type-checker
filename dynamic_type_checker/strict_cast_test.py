@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal
 from inline_snapshot import snapshot
 import pytest as pt
 
-from .errors import MalformedTypeError
+from .errors import MalformedTypeError, UnknownTypeError
 from .strict_cast import StrictCastError, strict_cast
 from .test_utils import InvalidLiteral
 
@@ -41,7 +41,7 @@ def test_strict_cast_invalid_type() -> None:
 
 @pt.mark.typed
 def test_strict_cast_unsupported_type() -> None:
-    with pt.raises(NotImplementedError):
+    with pt.raises(UnknownTypeError):
         strict_cast(Annotated[str, "extra information"], "yes")
 
 
@@ -58,4 +58,5 @@ def test_strict_cast_unsupported_type() -> None:
 )
 def test_generate_type_error(typ: Any, obj: object, error_msg: str) -> None:
     error = StrictCastError(typ, obj)
+    assert isinstance(error, TypeError)
     assert str(error) == error_msg
