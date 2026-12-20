@@ -7,7 +7,6 @@ import types
 
 from .check_type import check_type
 from .errors import DynamicTypeCheckingError
-from .utils import format_type
 
 
 @dataclass(frozen=True, repr=True)
@@ -16,7 +15,7 @@ class InvalidArgument:
     argument: object
 
     def __str__(self) -> str:
-        return f"{self.parameter.name!r} expected `{format_type(self.parameter.annotation)}`, got `{self.argument!r}`."
+        return f"`{self.parameter}` received `{self.argument!r}`."
 
 
 class FunctionTypeCheckingError(DynamicTypeCheckingError):
@@ -76,8 +75,13 @@ def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
 
 
 def check_parameter(parameter: Parameter, argument: object) -> bool:
-    return (
-        parameter.kind in (Parameter.VAR_KEYWORD, Parameter.VAR_POSITIONAL)
-        or parameter.annotation is Parameter.empty
-        or check_type(parameter.annotation, argument)
-    )
+    if parameter.annotation is Parameter.empty:
+        return True
+    match parameter.kind:
+        case Parameter.VAR_POSITIONAL:
+            assert isinstance(argument, tuple)
+            return all(check_type(parameter.annotation, arg) for arg in argument)
+        case Parameter.VAR_KEYWORD:
+            return True
+        case _:
+            return check_type(parameter.annotation, argument)
