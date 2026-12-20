@@ -64,11 +64,11 @@ def type_error_function() -> NoReturn:
     raise TypeError()
 
 
-def variadic_arg_function(*args: bool) -> tuple[bool, ...]:
+def variadic_arg_function(*args: bool) -> tuple:
     return args
 
 
-def variadic_kwarg_function(**kwargs: str) -> dict[str, str]:
+def variadic_kwarg_function(**kwargs: str) -> dict:
     return kwargs
 
 
@@ -84,6 +84,18 @@ def partially_typed_arguments_function(a: int, b, c: str, d) -> str:  # mypy: ig
 
 def untyped_arguments_function(x, *, y, z) -> int:  # mypy: ignore[no-untyped-def]  # ruff: ignore[unannotated-parameter]
     return 123
+
+
+def untyped_return_function(x: int):  # mypy: ignore[no-untyped-def]  # ruff: ignore[missing-return-annotation-for-public-function]
+    return x
+
+
+def wrong_return_type_function() -> str:
+    return 4  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+
+def invalid_return_type_function_with_args(x: int) -> bool:
+    return x  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
 class CallableClass:

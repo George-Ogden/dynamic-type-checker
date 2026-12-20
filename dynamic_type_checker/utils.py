@@ -1,3 +1,4 @@
+from inspect import formatannotation
 import types
 import typing
 from typing import Any, TypeGuard
@@ -15,7 +16,4 @@ def is_in[T](item: Any, container: tuple[T, ...]) -> TypeGuard[T]:
 
 
 def format_type(typ: TypeAnnotation, /) -> str:
-    try:
-        return typ.__name__  # mypy: ignore[union-attr]  # ty: ignore[missing-union-attribute]
-    except AttributeError:
-        return repr(typ)
+    return formatannotation(typ)

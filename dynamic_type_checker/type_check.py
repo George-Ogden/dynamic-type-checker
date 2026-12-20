@@ -7,6 +7,7 @@ import types
 
 from .check_type import check_type
 from .errors import DynamicTypeCheckingError
+from .utils import TypeAnnotation, format_type
 
 
 @dataclass(frozen=True, repr=True)
@@ -22,7 +23,16 @@ class InvalidArgument:
             )
         else:
             formatted_argument = repr(self.argument)
-        return f"`{self.parameter}` received `{formatted_argument}`"
+        return f"Parameter `{self.parameter}` received `{formatted_argument}`"
+
+
+@dataclass(frozen=True, repr=True)
+class InvalidReturn:
+    annotation: TypeAnnotation
+    ret: object
+
+    def __str__(self) -> str:
+        return f"Return expected `{format_type(self.annotation)}`, received `{self.ret}`"
 
 
 class FunctionTypeCheckingError(DynamicTypeCheckingError):
@@ -59,6 +69,25 @@ class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingError):
         return NotImplemented
 
 
+class FunctionReturnTypeCheckingError(FunctionTypeCheckingError):
+    def __init__(self, function: types.FunctionType, ret: InvalidReturn) -> None:
+        super().__init__(function)
+        self.ret = ret
+
+    def __str__(self) -> str:
+        error_components = (
+            f"Error while type checking return of {self.function.__name__!r}:",
+            f"- {self.ret}",
+            f"Signature is `{self.signature}`",
+        )
+        return str.join("\n", error_components)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, FunctionReturnTypeCheckingError):
+            return super().__eq__(other) and self.ret == other.ret
+        return NotImplemented
+
+
 def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
     if not inspect.isfunction(f):
         raise TypeError(f"Currently, only functions are supported by `type_check`, got `{f!r}`.")
@@ -76,6 +105,12 @@ def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
         if invalid_arguments:
             raise FunctionArgumentsTypeCheckingError(f, invalid_arguments)
         return_value = f(*args, **kwargs)
+        if signature.return_annotation is not Parameter.empty and not check_type(
+            signature.return_annotation, return_value
+        ):
+            raise FunctionReturnTypeCheckingError(
+                f, InvalidReturn(signature.return_annotation, return_value)
+            )
         return return_value
 
     return check_function

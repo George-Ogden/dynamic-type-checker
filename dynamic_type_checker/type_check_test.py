@@ -9,6 +9,7 @@ from utils.test_utils import check_for_errors
 from .test_utils import (
     CallableClass,
     fully_mixed_function,
+    invalid_return_type_function_with_args,
     keyword_arg_fn,
     no_argument_function,
     partially_typed_arguments_function,
@@ -16,13 +17,17 @@ from .test_utils import (
     positional_only_arg_fn,
     type_error_function,
     untyped_arguments_function,
+    untyped_return_function,
     variadic_arg_function,
     variadic_kwarg_function,
+    wrong_return_type_function,
 )
 from .type_check import (
     FunctionArgumentsTypeCheckingError,
+    FunctionReturnTypeCheckingError,
     FunctionTypeCheckingError,
     InvalidArgument,
+    InvalidReturn,
     type_check,
 )
 
@@ -62,8 +67,8 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         (positional_keyword_arg_fn, ((2, 3), {}), 8),
         (positional_keyword_arg_fn, ((2,), dict(y=3)), 8),
         (positional_keyword_arg_fn, ((), dict(y=2, x=3)), 9),
-        (keyword_arg_fn, ((), dict(idx=-2, seq=(1, 2, 4))), 2),
-        (keyword_arg_fn, ((), dict(idx=3, seq=(1, 2, 4))), IndexError),
+        (keyword_arg_fn, ((), dict(idx=-2, seq=(1.0, 2.0, 4.0))), 2),
+        (keyword_arg_fn, ((), dict(idx=3, seq=(1.0, 2.0, 4.0))), IndexError),
         (type_error_function, ((), {}), TypeError),
         pt.param(type_error_function, ((), {}), None, marks=pt.mark.xfail),
         (variadic_arg_function, ((), {}), ()),
@@ -92,6 +97,8 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         (positional_only_arg_fn, ((), {}), TypeError),
         (positional_only_arg_fn, ((1, 2), {}), TypeError),
         (positional_only_arg_fn, ((), dict(keyword=3)), TypeError),
+        (untyped_return_function, ((3,), {}), 3),
+        (invalid_return_type_function_with_args, ((True,), {}), True),
         (
             positional_only_arg_fn,
             (("4",), {}),
@@ -230,13 +237,49 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                 ],
             ),
         ),
+        (
+            wrong_return_type_function,
+            ((), {}),
+            FunctionReturnTypeCheckingError(
+                wrong_return_type_function,  # mypy: ignore[arg-type]
+                InvalidReturn(str, 4),
+            ),
+        ),
+        (
+            invalid_return_type_function_with_args,
+            ((1,), {}),
+            FunctionReturnTypeCheckingError(
+                invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
+                InvalidReturn(bool, 1),
+            ),
+        ),
+        (
+            invalid_return_type_function_with_args,
+            (("one",), {}),
+            FunctionArgumentsTypeCheckingError(
+                invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("x", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), "one"
+                    )
+                ],
+            ),
+        ),
+        (
+            keyword_arg_fn,
+            ((), dict(idx=0, seq=("string",))),
+            FunctionReturnTypeCheckingError(
+                keyword_arg_fn,  # mypy: ignore[arg-type]
+                InvalidReturn(float, "string"),
+            ),
+        ),
     ],
 )
 def test_type_check_function(
     fn: Callable, inputs: tuple[tuple[Any, ...], dict[str, Any]], expected: Any
 ) -> None:
     args, kwargs = inputs
-    error = type(expected) if isinstance(expected, FunctionArgumentsTypeCheckingError) else expected
+    error = type(expected) if isinstance(expected, FunctionTypeCheckingError) else expected
     with check_for_errors(error) as e:
         assert type_check(fn)(*args, **kwargs) == expected
     if isinstance(expected, type) and issubclass(expected, Exception):
@@ -254,7 +297,7 @@ def test_type_check_function(
                 [InvalidArgument(Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), ())],
             ),
             snapshot(
-                "Error while type checking parameters of 'positional_only_arg_fn':↩ - `x: int` received `()`↩ Signature is `(x: int, /) -> int`"
+                "Error while type checking parameters of 'positional_only_arg_fn':↩ - Parameter `x: int` received `()`↩ Signature is `(x: int, /) -> int`"
             ),
         ),
         (
@@ -270,7 +313,7 @@ def test_type_check_function(
                 ],
             ),
             snapshot(
-                "Error while type checking parameters of 'fully_mixed_function':↩ - `mixed: int` received `()`↩ - `keyword: float` received `None`↩ Signature is `(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
+                "Error while type checking parameters of 'fully_mixed_function':↩ - Parameter `mixed: int` received `()`↩ - Parameter `keyword: float` received `None`↩ Signature is `(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
             ),
         ),
         (
@@ -286,7 +329,7 @@ def test_type_check_function(
                 ],
             ),
             snapshot(
-                "Error while type checking parameters of 'partially_typed_arguments_function':↩ - `a: int` received `None`↩ - `c: str` received `3.0`↩ Signature is `(a: int, b, c: str, d) -> str`"
+                "Error while type checking parameters of 'partially_typed_arguments_function':↩ - Parameter `a: int` received `None`↩ - Parameter `c: str` received `3.0`↩ Signature is `(a: int, b, c: str, d) -> str`"
             ),
         ),
         (
@@ -299,7 +342,7 @@ def test_type_check_function(
                 ],
             ),
             snapshot(
-                "Error while type checking parameters of 'untyped_arguments_function':↩ - `z` received `None`↩ Signature is `(x, *, y, z) -> int`"
+                "Error while type checking parameters of 'untyped_arguments_function':↩ - Parameter `z` received `None`↩ Signature is `(x, *, y, z) -> int`"
             ),
         ),
         (
@@ -312,7 +355,7 @@ def test_type_check_function(
                 ],
             ),
             snapshot(
-                "Error while type checking parameters of 'variadic_arg_function':↩ - `*a: bool` received `('a', True, 'c')`↩ Signature is `(*args: bool) -> tuple[bool, ...]`"
+                "Error while type checking parameters of 'variadic_arg_function':↩ - Parameter `*a: bool` received `('a', True, 'c')`↩ Signature is `(*args: bool) -> tuple`"
             ),
         ),
         (
@@ -326,7 +369,7 @@ def test_type_check_function(
                 ],
             ),
             snapshot(
-                "Error while type checking parameters of 'fully_mixed_function':↩ - `**kw: tuple` received `(a=(), b='true', c=None)`↩ Signature is `(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
+                "Error while type checking parameters of 'fully_mixed_function':↩ - Parameter `**kw: tuple` received `(a=(), b='true', c=None)`↩ Signature is `(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
             ),
         ),
         (
@@ -350,7 +393,7 @@ def test_type_check_function(
                 ],
             ),
             snapshot(
-                "Error while type checking parameters of 'fully_mixed_function':↩ - `pos_one: str` received `1`↩ - `mixed: int` received `None`↩ - `*args: bool` received `(False, True, 7)`↩ - `**kwargs: tuple` received `(kwarg=(), kwargx=[])`↩ Signature is `(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
+                "Error while type checking parameters of 'fully_mixed_function':↩ - Parameter `pos_one: str` received `1`↩ - Parameter `mixed: int` received `None`↩ - Parameter `*args: bool` received `(False, True, 7)`↩ - Parameter `**kwargs: tuple` received `(kwarg=(), kwargx=[])`↩ Signature is `(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
             ),
         ),
         (
@@ -364,7 +407,25 @@ def test_type_check_function(
                 ],
             ),
             snapshot(
-                "Error while type checking parameters of 'variadic_kwarg_function':↩ - `**kwargs: str` received `(not a valid keyword=3, is=4, <-=5)`↩ Signature is `(**kwargs: str) -> dict[str, str]`"
+                "Error while type checking parameters of 'variadic_kwarg_function':↩ - Parameter `**kwargs: str` received `(not a valid keyword=3, is=4, <-=5)`↩ Signature is `(**kwargs: str) -> dict`"
+            ),
+        ),
+        (
+            FunctionReturnTypeCheckingError(
+                keyword_arg_fn,  # mypy: ignore[arg-type]
+                InvalidReturn(float, "string"),
+            ),
+            snapshot(
+                "Error while type checking return of 'keyword_arg_fn':↩ - Return expected `float`, received `string`↩ Signature is `(*, seq: tuple, idx: int) -> float`"
+            ),
+        ),
+        (
+            FunctionReturnTypeCheckingError(
+                invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
+                InvalidReturn(float, 2),
+            ),
+            snapshot(
+                "Error while type checking return of 'invalid_return_type_function_with_args':↩ - Return expected `float`, received `2`↩ Signature is `(x: int) -> bool`"
             ),
         ),
     ],
