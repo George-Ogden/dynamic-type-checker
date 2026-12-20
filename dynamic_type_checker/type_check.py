@@ -55,7 +55,7 @@ class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingError):
 
 def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
     if not inspect.isfunction(f):
-        raise TypeError(f"Currently, only functions are supported by `type_check`, got {f!r}.")
+        raise TypeError(f"Currently, only functions are supported by `type_check`, got `{f!r}`.")
 
     @functools.wraps(f)
     def check_function(*args: P.args, **kwargs: P.kwargs) -> R:
@@ -76,6 +76,8 @@ def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
 
 
 def check_parameter(parameter: Parameter, argument: object) -> bool:
-    return parameter.kind in (Parameter.VAR_KEYWORD, Parameter.VAR_POSITIONAL) or check_type(
-        parameter.annotation, argument
+    return (
+        parameter.kind in (Parameter.VAR_KEYWORD, Parameter.VAR_POSITIONAL)
+        or parameter.annotation is Parameter.empty
+        or check_type(parameter.annotation, argument)
     )

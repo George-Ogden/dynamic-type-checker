@@ -11,9 +11,11 @@ from .test_utils import (
     fully_mixed_function,
     keyword_arg_fn,
     no_argument_function,
+    partially_typed_arguments_function,
     positional_keyword_arg_fn,
     positional_only_arg_fn,
     type_error_function,
+    untyped_arguments_function,
     variadic_arg_function,
     variadic_kwarg_function,
 )
@@ -32,16 +34,16 @@ from .type_check import (
         (
             CallableClass(),
             snapshot(
-                "Currently, only functions are supported by `type_check`, got <dynamic_type_checker.test_utils.CallableClass object at [ID]>."
+                "Currently, only functions are supported by `type_check`, got `<dynamic_type_checker.test_utils.CallableClass object at [ID]>`."
             ),
         ),
         # arbitrary object
-        (4, snapshot("Currently, only functions are supported by `type_check`, got 4.")),
+        (4, snapshot("Currently, only functions are supported by `type_check`, got `4`.")),
         # type
         (
             bool,
             snapshot(
-                "Currently, only functions are supported by `type_check`, got <class 'bool'>."
+                "Currently, only functions are supported by `type_check`, got `<class 'bool'>`."
             ),
         ),
     ],
@@ -80,6 +82,10 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             (("pos_one", "pos_two", 3, False, True), dict(kwarg=(), keyword=6.0, kwarg2=((),))),
             ("pos_one", "pos_two", 3, False, True, 6.0, (), ((),)),
         ),
+        (partially_typed_arguments_function, ((1, True, "3", 4.0), {}), "abcd"),
+        (partially_typed_arguments_function, ((1, object(), "3", object()), {}), "abcd"),
+        (untyped_arguments_function, ((object(),), dict(y=object(), z=object())), 123),
+        (untyped_arguments_function, ((), dict(x=object(), y=object(), z=object())), 123),
         (no_argument_function, (("positional_argument",), {}), TypeError),
         (no_argument_function, ((), dict(keyword="argument")), TypeError),
         (positional_only_arg_fn, ((), {}), TypeError),
@@ -153,6 +159,22 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                 ],
             ),
         ),
+        (
+            partially_typed_arguments_function,
+            ((None, object(), 3.0, object()), {}),
+            FunctionArgumentsTypeCheckingError(
+                partially_typed_arguments_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("a", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), None
+                    ),
+                    InvalidArgument(
+                        Parameter("c", Parameter.POSITIONAL_OR_KEYWORD, annotation=str), 3.0
+                    ),
+                ],
+            ),
+        ),
+        (untyped_arguments_function, ((object(),) * 3, {}), TypeError),
     ],
 )
 def test_type_check_function(
@@ -194,6 +216,35 @@ def test_type_check_function(
             ),
             snapshot(
                 "Error while type checking parameters of 'fully_mixed_function':↩ - 'mixed' expected `int`, got `()`.↩ - 'keyword' expected `float`, got `None`.↩ Function signature is `(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
+            ),
+        ),
+        (
+            FunctionArgumentsTypeCheckingError(
+                partially_typed_arguments_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("a", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), None
+                    ),
+                    InvalidArgument(
+                        Parameter("c", Parameter.POSITIONAL_OR_KEYWORD, annotation=str), 3.0
+                    ),
+                ],
+            ),
+            snapshot(
+                "Error while type checking parameters of 'partially_typed_arguments_function':↩ - 'a' expected `int`, got `None`.↩ - 'c' expected `str`, got `3.0`.↩ Function signature is `(a: int, b, c: str, d) -> str`"
+            ),
+        ),
+        (
+            FunctionArgumentsTypeCheckingError(
+                untyped_arguments_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("z", Parameter.KEYWORD_ONLY, annotation=Parameter.empty), None
+                    )
+                ],
+            ),
+            snapshot(
+                "Error while type checking parameters of 'untyped_arguments_function':↩ - 'z' expected `_empty`, got `None`.↩ Function signature is `(x, *, y, z) -> int`"
             ),
         ),
     ],

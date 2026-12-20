@@ -78,6 +78,14 @@ def fully_mixed_function(
     return pos_one, pos_two, mixed, *args, keyword, *kwargs.values()
 
 
+def partially_typed_arguments_function(a: int, b, c: str, d) -> str:  # mypy: ignore[no-untyped-def]  # ruff: ignore[unannotated-parameter]
+    return "abcd"
+
+
+def untyped_arguments_function(x, *, y, z) -> int:  # mypy: ignore[no-untyped-def]  # ruff: ignore[unannotated-parameter]
+    return 123
+
+
 class CallableClass:
     def __call__(self, x: int) -> int:
         return x
