@@ -86,6 +86,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         (partially_typed_arguments_function, ((1, object(), "3", object()), {}), "abcd"),
         (untyped_arguments_function, ((object(),), dict(y=object(), z=object())), 123),
         (untyped_arguments_function, ((), dict(x=object(), y=object(), z=object())), 123),
+        (variadic_kwarg_function, ((), {"invalid id": "oops"}), {"invalid id": "oops"}),
         (no_argument_function, (("positional_argument",), {}), TypeError),
         (no_argument_function, ((), dict(keyword="argument")), TypeError),
         (positional_only_arg_fn, ((), {}), TypeError),
@@ -350,6 +351,20 @@ def test_type_check_function(
             ),
             snapshot(
                 "Error while type checking parameters of 'fully_mixed_function':↩ - `pos_one: str` received `1`↩ - `mixed: int` received `None`↩ - `*args: bool` received `(False, True, 7)`↩ - `**kwargs: tuple` received `(kwarg=(), kwargx=[])`↩ Signature is `(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
+            ),
+        ),
+        (
+            FunctionArgumentsTypeCheckingError(
+                variadic_kwarg_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("kwargs", Parameter.VAR_KEYWORD, annotation=str),
+                        {"not a valid keyword": 3, "is": 4, "<-": 5},
+                    )
+                ],
+            ),
+            snapshot(
+                "Error while type checking parameters of 'variadic_kwarg_function':↩ - `**kwargs: str` received `(not a valid keyword=3, is=4, <-=5)`↩ Signature is `(**kwargs: str) -> dict[str, str]`"
             ),
         ),
     ],
