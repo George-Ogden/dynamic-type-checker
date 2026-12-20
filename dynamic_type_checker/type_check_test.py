@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from inspect import Parameter
 from typing import Any
 
 from inline_snapshot import snapshot
@@ -16,7 +17,12 @@ from .test_utils import (
     variadic_arg_function,
     variadic_kwarg_function,
 )
-from .type_check import FunctionArgumentsTypeCheckingError, type_check
+from .type_check import (
+    FunctionArgumentsTypeCheckingError,
+    FunctionTypeCheckingError,
+    InvalidArgument,
+    type_check,
+)
 
 
 @pt.mark.parametrize(
@@ -79,9 +85,31 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         (positional_only_arg_fn, ((), {}), TypeError),
         (positional_only_arg_fn, ((1, 2), {}), TypeError),
         (positional_only_arg_fn, ((), dict(keyword=3)), TypeError),
-        (positional_only_arg_fn, (("4",), {}), FunctionArgumentsTypeCheckingError),
-        (keyword_arg_fn, ((), dict(idx="x", seq=(1, 2, 4))), FunctionArgumentsTypeCheckingError),
-        (keyword_arg_fn, ((), dict(idx=3, seq=[1, 2])), FunctionArgumentsTypeCheckingError),
+        (
+            positional_only_arg_fn,
+            (("4",), {}),
+            FunctionArgumentsTypeCheckingError(
+                [InvalidArgument(Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), "4")]
+            ),
+        ),
+        (
+            keyword_arg_fn,
+            ((), dict(idx="x", seq=(1, 2, 4))),
+            FunctionArgumentsTypeCheckingError(
+                [InvalidArgument(Parameter("idx", Parameter.KEYWORD_ONLY, annotation=int), "x")]
+            ),
+        ),
+        (
+            keyword_arg_fn,
+            ((), dict(idx=3, seq=[1, 2])),
+            FunctionArgumentsTypeCheckingError(
+                [
+                    InvalidArgument(
+                        Parameter("seq", Parameter.KEYWORD_ONLY, annotation=tuple), [1, 2]
+                    )
+                ]
+            ),
+        ),
         (
             fully_mixed_function,
             (("pos_one", 3), dict(keyword=4.0, mixed=3)),
@@ -90,7 +118,16 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         (
             fully_mixed_function,
             ((1, 2), dict(keyword=4.0, mixed=3)),
-            FunctionArgumentsTypeCheckingError,
+            FunctionArgumentsTypeCheckingError(
+                [
+                    InvalidArgument(
+                        Parameter("pos_one", Parameter.POSITIONAL_ONLY, annotation=str), 1
+                    ),
+                    InvalidArgument(
+                        Parameter("pos_two", Parameter.POSITIONAL_ONLY, annotation=str), 2
+                    ),
+                ]
+            ),
         ),
         (
             fully_mixed_function,
@@ -99,8 +136,17 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         ),
         (
             fully_mixed_function,
-            (("one", "two"), dict(keyword=None, mixed=3)),
-            FunctionArgumentsTypeCheckingError,
+            (("one", "two"), dict(keyword=None, mixed=())),
+            FunctionArgumentsTypeCheckingError(
+                [
+                    InvalidArgument(
+                        Parameter("mixed", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), ()
+                    ),
+                    InvalidArgument(
+                        Parameter("keyword", Parameter.KEYWORD_ONLY, annotation=float), None
+                    ),
+                ]
+            ),
         ),
     ],
 )
@@ -108,7 +154,10 @@ def test_type_check_function(
     fn: Callable, inputs: tuple[tuple[Any, ...], dict[str, Any]], expected: Any
 ) -> None:
     args, kwargs = inputs
-    with check_for_errors(expected) as e:
+    error = type(expected) if isinstance(expected, FunctionArgumentsTypeCheckingError) else expected
+    with check_for_errors(error) as e:
         assert type_check(fn)(*args, **kwargs) == expected
     if isinstance(expected, type) and issubclass(expected, Exception):
         assert type(e.value) is expected
+    if isinstance(expected, FunctionTypeCheckingError):
+        assert e.value == expected
