@@ -15,7 +15,14 @@ class InvalidArgument:
     argument: object
 
     def __str__(self) -> str:
-        return f"`{self.parameter}` received `{self.argument!r}`."
+        if self.parameter.kind is Parameter.VAR_KEYWORD:
+            assert isinstance(self.argument, dict)
+            formatted_argument = (
+                f"({str.join(', ', (f'{k}={v!r}' for k, v in self.argument.items()))})"
+            )
+        else:
+            formatted_argument = repr(self.argument)
+        return f"`{self.parameter}` received `{formatted_argument}`"
 
 
 class FunctionTypeCheckingError(DynamicTypeCheckingError):
@@ -42,7 +49,7 @@ class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingError):
         error_components = (
             f"Error while type checking parameters of {self.function.__name__!r}:",
             *(f"- {argument}" for argument in self.arguments),
-            f"Function signature is `{self.signature}`",
+            f"Signature is `{self.signature}`",
         )
         return str.join("\n", error_components)
 
@@ -82,6 +89,7 @@ def check_parameter(parameter: Parameter, argument: object) -> bool:
             assert isinstance(argument, tuple)
             return all(check_type(parameter.annotation, arg) for arg in argument)
         case Parameter.VAR_KEYWORD:
-            return True
+            assert isinstance(argument, dict)
+            return all(check_type(parameter.annotation, arg) for arg in argument.values())
         case _:
             return check_type(parameter.annotation, argument)
