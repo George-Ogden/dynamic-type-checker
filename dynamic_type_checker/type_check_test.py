@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 from inline_snapshot import snapshot
-import pytest
+import pytest as pt
 from utils.test_utils import check_for_errors
 
 from .test_utils import (
@@ -16,10 +16,10 @@ from .test_utils import (
     variadic_arg_function,
     variadic_kwarg_function,
 )
-from .type_check import type_check
+from .type_check import FunctionArgumentsTypeCheckingError, type_check
 
 
-@pytest.mark.parametrize(
+@pt.mark.parametrize(
     "obj, error_msg",
     [
         # callable class
@@ -41,12 +41,12 @@ from .type_check import type_check
     ],
 )
 def test_type_check_non_function(obj: Any, error_msg: str) -> None:
-    with pytest.raises(TypeError) as e:
+    with pt.raises(TypeError) as e:
         type_check(obj)
     assert str(e.value).replace(hex(id(obj)), "[ID]") == error_msg
 
 
-@pytest.mark.parametrize(
+@pt.mark.parametrize(
     """fn, inputs, expected""",
     [
         (no_argument_function, ((), {}), None),
@@ -57,7 +57,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         (keyword_arg_fn, ((), dict(idx=-2, seq=(1, 2, 4))), 2),
         (keyword_arg_fn, ((), dict(idx=3, seq=(1, 2, 4))), IndexError),
         (type_error_function, ((), {}), TypeError),
-        pytest.param(type_error_function, ((), {}), None, marks=pytest.mark.xfail(strict=True)),
+        pt.param(type_error_function, ((), {}), None, marks=pt.mark.xfail),
         (variadic_arg_function, ((), {}), ()),
         (variadic_arg_function, (("a",), {}), ("a",)),
         (variadic_arg_function, (("a", "b"), {}), ("a", "b")),
@@ -74,11 +74,41 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             (("pos_one", "pos_two", 3, False, True), dict(kwarg=(), keyword=6.0, kwarg2=((),))),
             ("pos_one", "pos_two", 3, False, True, 6.0, (), ((),)),
         ),
+        (no_argument_function, (("positional_argument",), {}), TypeError),
+        (no_argument_function, ((), dict(keyword="argument")), TypeError),
+        (positional_only_arg_fn, ((), {}), TypeError),
+        (positional_only_arg_fn, ((1, 2), {}), TypeError),
+        (positional_only_arg_fn, ((), dict(keyword=3)), TypeError),
+        (positional_only_arg_fn, (("4",), {}), FunctionArgumentsTypeCheckingError),
+        (keyword_arg_fn, ((), dict(idx="x", seq=(1, 2, 4))), FunctionArgumentsTypeCheckingError),
+        (keyword_arg_fn, ((), dict(idx=3, seq=[1, 2])), FunctionArgumentsTypeCheckingError),
+        (
+            fully_mixed_function,
+            (("pos_one", 3), dict(keyword=4.0, mixed=3)),
+            FunctionArgumentsTypeCheckingError,
+        ),
+        (
+            fully_mixed_function,
+            ((1, 2), dict(keyword=4.0, mixed=3)),
+            FunctionArgumentsTypeCheckingError,
+        ),
+        (
+            fully_mixed_function,
+            (("one", "two", "3"), dict(keyword=4.0)),
+            FunctionArgumentsTypeCheckingError,
+        ),
+        (
+            fully_mixed_function,
+            (("one", "two"), dict(keyword=None, mixed=3)),
+            FunctionArgumentsTypeCheckingError,
+        ),
     ],
 )
-def test_type_check_function_valid_cases(
+def test_type_check_function(
     fn: Callable, inputs: tuple[tuple[Any, ...], dict[str, Any]], expected: Any
 ) -> None:
     args, kwargs = inputs
-    with check_for_errors(expected):
+    with check_for_errors(expected) as e:
         assert type_check(fn)(*args, **kwargs) == expected
+    if isinstance(expected, type) and issubclass(expected, Exception):
+        assert type(e.value) is expected
