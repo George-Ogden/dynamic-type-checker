@@ -6,7 +6,7 @@ from typing import Any, Literal, TypeAliasType
 
 from debug import pprint
 from inline_snapshot import snapshot
-import pytest
+import pytest as pt
 
 from .errors import CyclicTypeError, MalformedTypeError
 from .test_utils import (
@@ -23,7 +23,7 @@ from .test_utils import (
 from .validate_type import validate_type
 
 
-@pytest.mark.parametrize(
+@pt.mark.parametrize(
     "typ, error_cls, error_message",
     [
         (
@@ -145,7 +145,7 @@ from .validate_type import validate_type
 )
 def test_validate_type(typ: Any, error_cls: type[Exception], error_message: str) -> None:
     pprint(typ, prefix="typ = ", file=sys.stderr)
-    with pytest.raises(error_cls) as e:
+    with pt.raises(error_cls) as e:
         validate_type(typ)
     assert str(e.value) == error_message
     assert type(e.value) is error_cls

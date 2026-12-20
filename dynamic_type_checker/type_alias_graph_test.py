@@ -1,6 +1,6 @@
 from typing import NamedTuple, Self, TypeAliasType, cast
 
-import pytest
+import pytest as pt
 from utils.test_utils import test_case
 
 from .test_utils import (
@@ -80,7 +80,7 @@ class TypeAliasGraphFromTypeAliasTestCase(NamedTuple):
         return cls(left_type_alias, TypeAliasGraph(left_node))
 
 
-@pytest.mark.parametrize("case", TypeAliasGraphFromTypeAliasTestCase.cases())
+@pt.mark.parametrize("case", TypeAliasGraphFromTypeAliasTestCase.cases())
 def test_type_alias_graph_from_type_alias(case: TypeAliasGraphFromTypeAliasTestCase) -> None:
     TypeAliasGraph.from_type_alias_type(case.type_alias)._assert_test_eq(case.expected)
 
@@ -123,17 +123,17 @@ class TypeAliasGraphEqualityTestCases(NamedTuple):
         return cls(left_node, right_node)
 
 
-@pytest.mark.parametrize("case", TypeAliasGraphEqualityTestCases.cases())
+@pt.mark.parametrize("case", TypeAliasGraphEqualityTestCases.cases())
 def test_type_aliases_not_equal(case: TypeAliasGraphEqualityTestCases) -> None:
     left = TypeAliasGraph(case.left)
     right = TypeAliasGraph(case.right)
-    with pytest.raises(AssertionError):
+    with pt.raises(AssertionError):
         left._assert_test_eq(right)
-    with pytest.raises(AssertionError):
+    with pt.raises(AssertionError):
         right._assert_test_eq(left)
 
 
-@pytest.mark.parametrize(
+@pt.mark.parametrize(
     "alias, cycle",
     [
         (IntAlias, None),

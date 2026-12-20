@@ -5,7 +5,7 @@ import types
 import typing
 
 from debug import pprint
-import pytest
+import pytest as pt
 
 from .check_type import check_type
 from .test_utils import (
@@ -30,7 +30,7 @@ from .test_utils import (
 from .utils import TypeAnnotation
 
 
-@pytest.mark.parametrize(
+@pt.mark.parametrize(
     "typ, obj, succeeds",
     [
         # primitive types
@@ -68,11 +68,11 @@ from .utils import TypeAnnotation
         (OneFieldClass, OneFieldClass, False),
         (OneFieldClass, None, False),
         # custom metaclasses
-        pytest.param(
+        pt.param(
             CustomMetaclassIsInstance,
             CustomMetaclassIsInstance(),
             False,
-            marks=pytest.mark.xfail,  # see https://github.com/python/cpython/issues/144873
+            marks=pt.mark.xfail,  # see https://github.com/python/cpython/issues/144873
         ),
         (CustomMetaclassIsInstance, CustomMetaclassSubclassIsInstance(), False),
         (CustomMetaclassSubclassIsInstance, 2, True),

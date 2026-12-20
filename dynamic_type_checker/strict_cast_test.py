@@ -1,14 +1,14 @@
 from typing import Annotated, Any, Literal
 
 from inline_snapshot import snapshot
-import pytest
+import pytest as pt
 
 from .errors import MalformedTypeError
 from .strict_cast import StrictCastError, strict_cast
 from .test_utils import InvalidLiteral
 
 
-@pytest.mark.parametrize(
+@pt.mark.parametrize(
     "typ, obj, succeeds",
     [
         (bool, True, True),
@@ -26,26 +26,26 @@ def test_strict_cast(typ: Any, obj: object, succeeds: bool) -> None:
     if succeeds:
         assert strict_cast(typ, obj) is obj
     else:
-        with pytest.raises(StrictCastError) as e:
+        with pt.raises(StrictCastError) as e:
             strict_cast(typ, obj)
         assert e.value.typ is typ
         assert e.value.obj is obj
         str(e.value)
 
 
-@pytest.mark.typed
+@pt.mark.typed
 def test_strict_cast_invalid_type() -> None:
-    with pytest.raises(MalformedTypeError):
+    with pt.raises(MalformedTypeError):
         strict_cast(InvalidLiteral, 5)
 
 
-@pytest.mark.typed
+@pt.mark.typed
 def test_strict_cast_unsupported_type() -> None:
-    with pytest.raises(NotImplementedError):
+    with pt.raises(NotImplementedError):
         strict_cast(Annotated[str, "extra information"], "yes")
 
 
-@pytest.mark.parametrize(
+@pt.mark.parametrize(
     "typ, obj, error_msg",
     [
         (float, "str", snapshot("'str' is not an instance of 'float'.")),
