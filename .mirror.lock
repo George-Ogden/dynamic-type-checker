@@ -1,11 +1,13 @@
 # DANGER: EDIT AT YOUR OWN RISK. Track this file in version control so that others can sync files correctly.
-- commit: e808e670b2fb2602a7662866a030dd4cf56dad78
+- commit: 2dbdb957d8a7ecdd8737ec639516d577b28f69c2
   files:
   - .github/mypy.yaml
   - .github/pypi-publish.yaml
   - .github/python-release.yaml
   - .github/python-test.yaml
   - .github/workflows/lint.yaml
+  - .semgrep-rules/pre-commit.yaml
+  - .semgrep-rules/python.yaml
   - mypy.ini
   - pyproject.toml
   - pytest.ini
@@ -14,5 +16,6 @@
   - python.pre-commit-config.yaml
   - ruff.toml
   - template-README.md
+  - tombi.toml
   - version.txt
   source: https://github.com/George-Ogden/mirror-config
