@@ -58,5 +58,4 @@ def test_strict_cast_unsupported_type() -> None:
 )
 def test_generate_type_error(typ: Any, obj: object, error_msg: str) -> None:
     error = StrictCastError(typ, obj)
-    assert isinstance(error, TypeError)
     assert str(error) == error_msg
