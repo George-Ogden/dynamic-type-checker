@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal
 from inline_snapshot import snapshot
 import pytest as pt
 
-from .errors import MalformedTypeError
+from .errors import MalformedTypeError, UnknownTypeError
 from .strict_cast import StrictCastError, strict_cast
 from .test_utils import InvalidLiteral
 
@@ -41,22 +41,22 @@ def test_strict_cast_invalid_type() -> None:
 
 @pt.mark.typed
 def test_strict_cast_unsupported_type() -> None:
-    with pt.raises(NotImplementedError):
+    with pt.raises(UnknownTypeError):
         strict_cast(Annotated[str, "extra information"], "yes")
 
 
 @pt.mark.parametrize(
     "typ, obj, error_msg",
     [
-        (float, "str", snapshot("'str' is not an instance of 'float'.")),
-        (bool, 10, snapshot("10 is not an instance of 'bool'.")),
-        (list, (), snapshot("() is not an instance of 'list'.")),
-        (tuple, [], snapshot("[] is not an instance of 'tuple'.")),
-        (int, 1.5, snapshot("1.5 is not an instance of 'int'.")),
-        (None, None, snapshot("None is not an instance of 'None'.")),
+        (float, "str", snapshot("`str` is not an instance of `float`.")),
+        (bool, 10, snapshot("`10` is not an instance of `bool`.")),
+        (list, (), snapshot("`()` is not an instance of `list`.")),
+        (tuple, [], snapshot("`[]` is not an instance of `tuple`.")),
+        (int, 1.5, snapshot("`1.5` is not an instance of `int`.")),
+        (None, None, snapshot("`None` is not an instance of `None`.")),
     ],
 )
-def test_generate_type_error(typ: Any, obj: object, error_msg: str) -> None:
+def test_strict_cast_error_msg(typ: Any, obj: object, error_msg: str) -> None:
     error = StrictCastError(typ, obj)
     assert isinstance(error, TypeError)
     assert str(error) == error_msg

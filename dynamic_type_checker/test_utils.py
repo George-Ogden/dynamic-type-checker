@@ -2,7 +2,8 @@
 # mypy: disable-error-code="misc,valid-type"
 # ty: ignore[invalid-type-form,cyclic-type-alias-definition]
 import enum
-from typing import Any, Literal, TypeAlias, TypeAliasType
+import re
+from typing import Any, Literal, NoReturn, TypeAlias, TypeAliasType, overload
 
 
 class EmptyClass: ...
@@ -41,8 +42,97 @@ Colors = enum.Enum("Colors", ["RED", "GREEN", "BLUE"])
 Rotations = enum.Flag("Rotations", ["ROT90", "ROT180"])
 
 
+def replace_id(s: str, /, replacement: str = "[ID]") -> str:
+    """Replace any Python hex ids with the replacement."""
+    return re.sub(r"\b0x[0-9a-f]{12}\b", replacement, s)
+
+
 def a_function(a: int) -> int:
     return a
+
+
+def no_argument_function() -> None: ...
+
+
+def positional_only_arg_fn(x: int, /) -> int:
+    return x + 1
+
+
+def positional_keyword_arg_fn(x: int, y: int) -> int:
+    return x**y
+
+
+def keyword_arg_fn(*, seq: tuple, idx: int) -> float:
+    return seq[idx]
+
+
+def type_error_function(*args: int) -> NoReturn:
+    raise TypeError()
+
+
+def variadic_arg_function(*args: bool) -> tuple:
+    return args
+
+
+def variadic_kwarg_function(**kwargs: str) -> dict:
+    return kwargs
+
+
+def fully_mixed_function(
+    pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple
+) -> tuple:
+    return pos_one, pos_two, mixed, *args, keyword, *kwargs.values()
+
+
+def partially_typed_arguments_function(a: int, b, c: str, d) -> str:  # mypy: ignore[no-untyped-def]  # ruff: ignore[unannotated-parameter]
+    return "abcd"
+
+
+def untyped_arguments_function(x, *, y, z) -> int:  # mypy: ignore[no-untyped-def]  # ruff: ignore[unannotated-parameter]
+    return 123
+
+
+def untyped_return_function(x: int):  # mypy: ignore[no-untyped-def]  # ruff: ignore[missing-return-annotation-for-public-function]
+    return x
+
+
+def wrong_return_type_function() -> str:
+    return 4  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+
+def invalid_return_type_function_with_args(x: int) -> bool:
+    return x  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+
+def incorrect_default_argument_function(x: int = "str") -> int:  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+    return x
+
+
+def incorrect_default_arguments_function(  # mypy: ignore[no-untyped-def]
+    x="str",  # ruff: ignore[unannotated-parameter]
+    /,
+    y: int = 3.5,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+    *,
+    z: bool = None,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]  # ruff: ignore[implicit-optional]
+) -> int:
+    return 7
+
+
+@overload
+def overloaded_function(x: Literal[True], y: bool) -> Literal[False]: ...
+
+
+@overload
+def overloaded_function(x: Literal[False], y: bool) -> Literal[True]: ...
+
+
+def overloaded_function(x: bool, y: bool) -> bool:
+    return y
+
+
+class CallableClass:
+    def __call__(self, x: int) -> int:
+        return x
 
 
 type IntAlias = int
