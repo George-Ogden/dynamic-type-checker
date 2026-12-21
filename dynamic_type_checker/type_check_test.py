@@ -1,6 +1,6 @@
 from collections.abc import Callable
+import inspect
 from inspect import Parameter
-import re
 from typing import Any
 
 from inline_snapshot import snapshot
@@ -28,6 +28,7 @@ from .test_utils import (
     partially_typed_arguments_function,
     positional_keyword_arg_fn,
     positional_only_arg_fn,
+    replace_id,
     type_error_function,
     untyped_arguments_function,
     untyped_return_function,
@@ -83,7 +84,7 @@ from .type_check import type_check
 def test_type_check_non_function(obj: Any, error_msg: str) -> None:
     with pt.raises(NotImplementedError) as e:
         type_check(obj)
-    assert re.sub(r"0x[0-9a-f]{12}", "[ID]", str(e.value)) == error_msg
+    assert replace_id(str(e.value)) == error_msg
 
 
 @pt.mark.parametrize(
@@ -381,8 +382,8 @@ class ClassWithManyVariants:
         return r
 
     class_method = classmethod(
-        type_check(raw_class_method)
-    )  # mypy: ignore[var-annotated, arg-type]
+        type_check(raw_class_method)  # mypy: ignore[var-annotated, arg-type]
+    )
 
     def raw_instance_method(self, a: int, /, r: Any = 0) -> int:
         return r
@@ -706,3 +707,22 @@ def test_type_check_function_wrapped(
 )
 def test_check_function_error_msg(error: FunctionTypeCheckingError, error_msg: str) -> None:
     assert str(error).replace("\n", "↩ ") == error_msg
+
+
+@pt.mark.typed
+def test_check_function_wrapping(subtests: pt.Subtests) -> None:
+    def foo(x: int) -> None: ...
+
+    type_checked_foo = type_check(foo)
+
+    with subtests.test("display"):
+        assert replace_id(str(type_checked_foo)) == replace_id(str(foo))
+
+    with subtests.test("name"):
+        assert type_checked_foo.__name__ == foo.__name__  # mypy: ignore[missing-attribute]  # ty: ignore[missing-attribute]
+
+    with subtests.test("docs"):
+        assert type_checked_foo.__doc__ == foo.__doc__
+
+    with subtests.test("signature"):
+        assert inspect.signature(type_checked_foo) == inspect.signature(foo)

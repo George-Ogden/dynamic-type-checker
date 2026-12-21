@@ -2,6 +2,7 @@
 # mypy: disable-error-code="misc,valid-type"
 # ty: ignore[invalid-type-form,cyclic-type-alias-definition]
 import enum
+import re
 from typing import Any, Literal, NoReturn, TypeAlias, TypeAliasType
 
 
@@ -39,6 +40,11 @@ class EqualityError:
 Bull = enum.IntEnum("Bull", [("Twoo", 1), ("Faws", 0)])
 Colors = enum.Enum("Colors", ["RED", "GREEN", "BLUE"])
 Rotations = enum.Flag("Rotations", ["ROT90", "ROT180"])
+
+
+def replace_id(s: str, /, replacement: str = "[ID]") -> str:
+    """Replace any Python hex ids with the replacement."""
+    return re.sub(r"\b0x[0-9a-f]{12}\b", replacement, s)
 
 
 def a_function(a: int) -> int:
