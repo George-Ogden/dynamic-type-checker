@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from inspect import Parameter
+import re
 from typing import Any
 
 from inline_snapshot import snapshot
@@ -56,19 +57,41 @@ from .type_check import (
                 "Currently, only functions are supported by `type_check`, got `<class 'bool'>`."
             ),
         ),
+        # classmethod
+        (
+            classmethod(positional_only_arg_fn),
+            snapshot(
+                "Currently, only functions are supported by `type_check`, got `<classmethod(<function positional_only_arg_fn at [ID]>)>`."
+            ),
+        ),
+        # staticmethod
+        (
+            staticmethod(keyword_arg_fn),
+            snapshot(
+                "Currently, only functions are supported by `type_check`, got `<staticmethod(<function keyword_arg_fn at [ID]>)>`."
+            ),
+        ),
+        # property
+        (
+            property(positional_only_arg_fn),
+            snapshot(
+                "Currently, only functions are supported by `type_check`, got `<property object at [ID]>`."
+            ),
+        ),
     ],
 )
 def test_type_check_non_function(obj: Any, error_msg: str) -> None:
-    with pt.raises(TypeError) as e:
+    with pt.raises(NotImplementedError) as e:
         type_check(obj)
-    assert str(e.value).replace(hex(id(obj)), "[ID]") == error_msg
+    assert re.sub(r"0x[0-9a-f]{12}", "[ID]", str(e.value)) == error_msg
 
 
 @pt.mark.parametrize(
-    """fn, inputs, expected""",
+    "fn, inputs, expected",
     [
         (no_argument_function, ((), {}), None),
         (positional_only_arg_fn, ((3,), {}), 4),
+        (type_check(positional_only_arg_fn), ((3,), {}), 4),
         (positional_keyword_arg_fn, ((2, 3), {}), 8),
         (positional_keyword_arg_fn, ((2,), dict(y=3)), 8),
         (positional_keyword_arg_fn, ((), dict(y=2, x=3)), 9),
@@ -117,6 +140,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                 [InvalidArgument(Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), "4")],
             ),
         ),
+        (type_check(positional_only_arg_fn), (("4",), {}), FunctionArgumentsTypeCheckingError),
         (
             keyword_arg_fn,
             ((), dict(idx="x", seq=(1, 2, 4))),
@@ -334,6 +358,115 @@ def test_type_check_function(
         assert e.value == expected
 
 
+class ClassWithManyVariants:
+    def raw_static_method(a: int, *, r: Any = 0) -> int:  # mypy: ignore[misc]  # ruff: ignore[instance-method-receiver-not-named-self]
+        return r
+
+    static_method = staticmethod(type_check(raw_static_method))
+
+    def raw_class_method(cls, a: int, *, r: Any = 0) -> int:  # ruff: ignore[instance-method-receiver-not-named-self]
+        return r
+
+    class_method = classmethod(
+        type_check(raw_class_method)
+    )  # mypy: ignore[var-annotated, arg-type]
+
+    def raw_instance_method(self, a: int, /, r: Any = 0) -> int:
+        return r
+
+    instance_method = type_check(raw_instance_method)
+
+    def raw_valid_property_method(self) -> int:
+        return 0
+
+    valid_property_method = property(type_check(raw_valid_property_method))
+
+    def raw_invalid_property_method(self) -> str:
+        return 0  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+    invalid_property_method = property(type_check(raw_invalid_property_method))
+
+
+class_with_many_variants = ClassWithManyVariants()
+
+
+@pt.mark.parametrize(
+    "fn, inputs, expected",
+    [
+        (ClassWithManyVariants.static_method, ((3,), {}), 0),
+        (ClassWithManyVariants.instance_method, ((None, 1), {}), 0),
+        (class_with_many_variants.instance_method, ((1, 2), {}), 2),
+        (lambda: class_with_many_variants.valid_property_method, ((), {}), 0),
+        (
+            ClassWithManyVariants.static_method,
+            (("3",), {}),
+            FunctionArgumentsTypeCheckingError(
+                ClassWithManyVariants.raw_static_method,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("a", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), "3"
+                    )
+                ],
+            ),
+        ),
+        (
+            ClassWithManyVariants.class_method,
+            ((0,), dict(r=None)),
+            FunctionReturnTypeCheckingError(
+                ClassWithManyVariants.raw_class_method,  # mypy: ignore[arg-type]
+                InvalidReturn(int, None),
+            ),
+        ),
+        (ClassWithManyVariants.instance_method, ((None, 1, 2), dict(r=None)), FunctionBindingError),
+        (
+            ClassWithManyVariants.instance_method,
+            ((None, 7.5), {}),
+            FunctionArgumentsTypeCheckingError(
+                ClassWithManyVariants.raw_instance_method,  # mypy: ignore[arg-type]
+                [InvalidArgument(Parameter("a", Parameter.POSITIONAL_ONLY, annotation=int), 7.5)],
+            ),
+        ),
+        (
+            class_with_many_variants.instance_method,
+            ((7.5,), {}),
+            FunctionArgumentsTypeCheckingError(
+                ClassWithManyVariants.raw_instance_method,  # mypy: ignore[arg-type]
+                arguments=[
+                    InvalidArgument(Parameter("a", Parameter.POSITIONAL_ONLY, annotation=int), 7.5)
+                ],
+            ),
+        ),
+        (
+            class_with_many_variants.instance_method,
+            ((7,), dict(r="false")),
+            FunctionReturnTypeCheckingError(
+                ClassWithManyVariants.raw_instance_method,  # mypy: ignore[arg-type]
+                InvalidReturn(int, "false"),
+            ),
+        ),
+        (
+            lambda: class_with_many_variants.invalid_property_method,
+            ((), {}),
+            FunctionReturnTypeCheckingError(
+                ClassWithManyVariants.raw_invalid_property_method,  # mypy: ignore[arg-type]
+                InvalidReturn(str, 0),
+            ),
+        ),
+    ],
+)
+def test_type_check_function_wrapped(
+    fn: Callable, inputs: tuple[tuple[Any, ...], dict[str, Any]], expected: Any
+) -> None:
+    args, kwargs = inputs
+    error = type(expected) if isinstance(expected, FunctionTypeCheckingError) else expected
+    with check_for_errors(error) as e:
+        assert fn(*args, **kwargs) == expected
+    if isinstance(expected, type) and issubclass(expected, Exception):
+        assert type(e.value) is expected
+    if isinstance(expected, FunctionTypeCheckingError):
+        assert e.value == expected
+
+
 @pt.mark.parametrize(
     "error, error_msg",
     [
@@ -545,6 +678,15 @@ def test_type_check_function(
             ),
             snapshot(
                 "Error binding arguments to 'variadic_arg_function'↩ variadic_arg_function() takes 0 positional arguments but 3 were given↩ Signature is `variadic_arg_function(*args: bool) -> tuple`"
+            ),
+        ),
+        (
+            FunctionReturnTypeCheckingError(
+                ClassWithManyVariants.raw_invalid_property_method,  # mypy: ignore[arg-type]
+                InvalidReturn(str, 0),
+            ),
+            snapshot(
+                "Error while type checking return value from 'raw_invalid_property_method'↩ - Return expected `str`, received `0`↩ Signature is `raw_invalid_property_method(self) -> str`"
             ),
         ),
     ],
