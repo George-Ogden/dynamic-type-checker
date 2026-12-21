@@ -58,6 +58,25 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
         return NotImplemented
 
 
+class FunctionBindingError(FunctionTypeCheckingError):
+    def __init__(self, function: types.FunctionType, type_error: TypeError) -> None:
+        super().__init__(function)
+        self.extra_error = type_error
+
+    def __str__(self) -> str:
+        error_components = (
+            f"Error binding arguments to {self.function.__name__!r}",
+            str(self.extra_error),
+            f"Signature is `{self.function.__name__}{self.signature}`",
+        )
+        return str.join("\n", error_components)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, FunctionBindingError):
+            return super().__eq__(other) and self.extra_error == other.extra_error
+        return NotImplemented
+
+
 class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingError):
     def __init__(self, function: types.FunctionType, arguments: Iterable[InvalidDefault]) -> None:
         super().__init__(function)
@@ -68,7 +87,7 @@ class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingError):
         error_components = (
             f"Error while type checking default arguments of {self.function.__name__!r}",
             *(f"- {default_argument}" for default_argument in self.default_arguments),
-            f"Signature is `{self.signature}`",
+            f"Signature is `{self.function.__name__}{self.signature}`",
         )
         return str.join("\n", error_components)
 
@@ -88,7 +107,7 @@ class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingError):
         error_components = (
             f"Error while type checking arguments to {self.function.__name__!r}",
             *(f"- {argument}" for argument in self.arguments),
-            f"Signature is `{self.signature}`",
+            f"Signature is `{self.function.__name__}{self.signature}`",
         )
         return str.join("\n", error_components)
 
@@ -107,7 +126,7 @@ class FunctionReturnTypeCheckingError(FunctionTypeCheckingError):
         error_components = (
             f"Error while type checking return value from {self.function.__name__!r}",
             f"- {self.ret}",
-            f"Signature is `{self.signature}`",
+            f"Signature is `{self.function.__name__}{self.signature}`",
         )
         return str.join("\n", error_components)
 
@@ -132,8 +151,11 @@ def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
 
     @functools.wraps(f)
     def check_function(*args: P.args, **kwargs: P.kwargs) -> R:
-        binding = signature.bind(*args, **kwargs)
-        binding.apply_defaults()
+        try:
+            binding = signature.bind(*args, **kwargs)
+            binding.apply_defaults()
+        except TypeError as e:
+            raise FunctionBindingError(f, e) from e
         invalid_arguments = [
             InvalidArgument(parameter, argument)
             for name, parameter in signature.parameters.items()
