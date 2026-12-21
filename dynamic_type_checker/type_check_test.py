@@ -9,6 +9,8 @@ from utils.test_utils import check_for_errors
 from .test_utils import (
     CallableClass,
     fully_mixed_function,
+    incorrect_default_argument_function,
+    incorrect_default_arguments_function,
     invalid_return_type_function_with_args,
     keyword_arg_fn,
     no_argument_function,
@@ -24,9 +26,11 @@ from .test_utils import (
 )
 from .type_check import (
     FunctionArgumentsTypeCheckingError,
+    FunctionDefaultArgumentsTypeCheckingError,
     FunctionReturnTypeCheckingError,
     FunctionTypeCheckingError,
     InvalidArgument,
+    InvalidDefault,
     InvalidReturn,
     type_check,
 )
@@ -273,6 +277,39 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                 InvalidReturn(float, "string"),
             ),
         ),
+        (
+            incorrect_default_argument_function,
+            ((5,), {}),
+            FunctionDefaultArgumentsTypeCheckingError(
+                incorrect_default_argument_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidDefault(
+                        Parameter(
+                            "x", Parameter.POSITIONAL_OR_KEYWORD, default="str", annotation=int
+                        ),
+                        "str",
+                    )
+                ],
+            ),
+        ),
+        (
+            incorrect_default_arguments_function,
+            ((object(), 4), dict(z=False)),
+            FunctionDefaultArgumentsTypeCheckingError(
+                incorrect_default_arguments_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidDefault(
+                        Parameter(
+                            "y", Parameter.POSITIONAL_OR_KEYWORD, default=3.5, annotation=int
+                        ),
+                        3.5,
+                    ),
+                    InvalidDefault(
+                        Parameter("z", Parameter.KEYWORD_ONLY, default=None, annotation=bool), None
+                    ),
+                ],
+            ),
+        ),
     ],
 )
 def test_type_check_function(
@@ -426,6 +463,41 @@ def test_type_check_function(
             ),
             snapshot(
                 "Error while type checking return of 'invalid_return_type_function_with_args':↩ - Return expected `float`, received `2`↩ Signature is `(x: int) -> bool`"
+            ),
+        ),
+        (
+            FunctionDefaultArgumentsTypeCheckingError(
+                incorrect_default_argument_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidDefault(
+                        Parameter(
+                            "x", Parameter.POSITIONAL_OR_KEYWORD, default="str", annotation=int
+                        ),
+                        "str",
+                    )
+                ],
+            ),
+            snapshot(
+                "Error while type checking default arguments of 'incorrect_default_argument_function':↩ - Parameter `x: int` has default `str`↩ Signature is `(x: int = 'str') -> int`"
+            ),
+        ),
+        (
+            FunctionDefaultArgumentsTypeCheckingError(
+                incorrect_default_arguments_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidDefault(
+                        Parameter(
+                            "y", Parameter.POSITIONAL_OR_KEYWORD, default=3.5, annotation=int
+                        ),
+                        3.5,
+                    ),
+                    InvalidDefault(
+                        Parameter("z", Parameter.KEYWORD_ONLY, default=None, annotation=bool), None
+                    ),
+                ],
+            ),
+            snapshot(
+                "Error while type checking default arguments of 'incorrect_default_arguments_function':↩ - Parameter `y: int` has default `3.5`↩ - Parameter `z: bool` has default `None`↩ Signature is `(x='str', /, y: int = 3.5, *, z: bool = None) -> int`"
             ),
         ),
     ],

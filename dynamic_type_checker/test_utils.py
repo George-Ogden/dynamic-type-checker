@@ -98,6 +98,20 @@ def invalid_return_type_function_with_args(x: int) -> bool:
     return x  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
+def incorrect_default_argument_function(x: int = "str") -> int:  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+    return x
+
+
+def incorrect_default_arguments_function(  # mypy: ignore[no-untyped-def]
+    x="str",  # ruff: ignore[unannotated-parameter]
+    /,
+    y: int = 3.5,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+    *,
+    z: bool = None,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]  # ruff: ignore[implicit-optional]
+) -> int:
+    return 7
+
+
 class CallableClass:
     def __call__(self, x: int) -> int:
         return x

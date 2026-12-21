@@ -27,6 +27,15 @@ class InvalidArgument:
 
 
 @dataclass(frozen=True, repr=True)
+class InvalidDefault:
+    parameter: Parameter
+    default: object
+
+    def __str__(self) -> str:
+        return f"Parameter `{self.parameter.replace(default=Parameter.empty)}` has default `{self.default}`"
+
+
+@dataclass(frozen=True, repr=True)
 class InvalidReturn:
     annotation: TypeAnnotation
     ret: object
@@ -46,6 +55,26 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionTypeCheckingError):
             return self.function == other.function
+        return NotImplemented
+
+
+class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingError):
+    def __init__(self, function: types.FunctionType, arguments: Iterable[InvalidDefault]) -> None:
+        super().__init__(function)
+        self.default_arguments = tuple(arguments)
+        assert len(self.default_arguments) > 0
+
+    def __str__(self) -> str:
+        error_components = (
+            f"Error while type checking default arguments of {self.function.__name__!r}:",
+            *(f"- {default_argument}" for default_argument in self.default_arguments),
+            f"Signature is `{self.signature}`",
+        )
+        return str.join("\n", error_components)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, FunctionDefaultArgumentsTypeCheckingError):
+            return super().__eq__(other) and self.default_arguments == other.default_arguments
         return NotImplemented
 
 
@@ -91,10 +120,18 @@ class FunctionReturnTypeCheckingError(FunctionTypeCheckingError):
 def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
     if not inspect.isfunction(f):
         raise TypeError(f"Currently, only functions are supported by `type_check`, got `{f!r}`.")
+    signature = inspect.signature(f)
+    invalid_arguments = [
+        InvalidDefault(parameter, parameter.default)
+        for parameter in signature.parameters.values()
+        if parameter.default is not Parameter.empty
+        and not check_parameter(parameter, parameter.default)
+    ]
+    if invalid_arguments:
+        raise FunctionDefaultArgumentsTypeCheckingError(f, invalid_arguments)
 
     @functools.wraps(f)
     def check_function(*args: P.args, **kwargs: P.kwargs) -> R:
-        signature = inspect.signature(f)
         binding = signature.bind(*args, **kwargs)
         binding.apply_defaults()
         invalid_arguments = [
