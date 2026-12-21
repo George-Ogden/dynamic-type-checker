@@ -92,49 +92,12 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
     "fn, inputs, expected",
     [
         (no_argument_function, ((), {}), None),
-        (positional_only_arg_fn, ((3,), {}), 4),
-        (type_check(positional_only_arg_fn), ((3,), {}), 4),
-        (positional_keyword_arg_fn, ((2, 3), {}), 8),
-        (positional_keyword_arg_fn, ((2,), dict(y=3)), 8),
-        (positional_keyword_arg_fn, ((), dict(y=2, x=3)), 9),
-        (keyword_arg_fn, ((), dict(idx=-2, seq=(1.0, 2.0, 4.0))), 2),
-        (keyword_arg_fn, ((), dict(idx=3, seq=(1.0, 2.0, 4.0))), IndexError),
-        (type_error_function, ((), {}), TypeError),
-        pt.param(type_error_function, ((), {}), None, marks=pt.mark.xfail),
-        (variadic_arg_function, ((), {}), ()),
-        (variadic_arg_function, ((True,), {}), (True,)),
-        (variadic_arg_function, ((True, False), {}), (True, False)),
-        (variadic_kwarg_function, ((), {}), {}),
-        (variadic_kwarg_function, ((), dict(a="b")), dict(a="b")),
-        (variadic_kwarg_function, ((), dict(a="b", b="c")), dict(b="c", a="b")),
-        (
-            fully_mixed_function,
-            (("pos_one", "pos_two"), dict(keyword=4.0, mixed=3)),
-            ("pos_one", "pos_two", 3, 4.0),
-        ),
-        (
-            fully_mixed_function,
-            (("pos_one", "pos_two", 3, False, True), dict(kwarg=(), keyword=6.0, kwarg2=((),))),
-            ("pos_one", "pos_two", 3, False, True, 6.0, (), ((),)),
-        ),
-        (partially_typed_arguments_function, ((1, True, "3", 4.0), {}), "abcd"),
-        (partially_typed_arguments_function, ((1, object(), "3", object()), {}), "abcd"),
-        (untyped_arguments_function, ((object(),), dict(y=object(), z=object())), 123),
-        (untyped_arguments_function, ((), dict(x=object(), y=object(), z=object())), 123),
-        (variadic_kwarg_function, ((), {"invalid id": "oops"}), {"invalid id": "oops"}),
-        (untyped_return_function, ((3,), {}), 3),
-        (invalid_return_type_function_with_args, ((True,), {}), True),
-        (lambda x, y: x + y, ((1, 2), {}), 3),
-        (lambda *xs: xs, ((1, 2), {}), (1, 2)),
-        (lambda **ys: ys, ((), dict(a=1, b=2)), dict(a=1, b=2)),
-        (lambda *xs: xs, ((), {}), ()),
-        (lambda **ys: ys, ((), {}), {}),
         (no_argument_function, (("positional_argument",), {}), FunctionBindingError),
         (no_argument_function, ((), dict(keyword="argument")), FunctionBindingError),
+        (positional_only_arg_fn, ((3,), {}), 4),
         (positional_only_arg_fn, ((), {}), FunctionBindingError),
         (positional_only_arg_fn, ((1, 2), {}), FunctionBindingError),
         (positional_only_arg_fn, ((), dict(keyword=3)), FunctionBindingError),
-        (type_error_function, ((), dict(kw=None)), FunctionBindingError),
         (
             positional_only_arg_fn,
             (("4",), {}),
@@ -144,6 +107,13 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             ),
         ),
         (type_check(positional_only_arg_fn), (("4",), {}), FunctionArgumentsTypeCheckingError),
+        # Double wrapping.
+        (type_check(positional_only_arg_fn), ((3,), {}), 4),
+        (positional_keyword_arg_fn, ((2, 3), {}), 8),
+        (positional_keyword_arg_fn, ((2,), dict(y=3)), 8),
+        (positional_keyword_arg_fn, ((), dict(y=2, x=3)), 9),
+        (keyword_arg_fn, ((), dict(idx=-2, seq=(1.0, 2.0, 4.0))), 2),
+        (keyword_arg_fn, ((), dict(idx=3, seq=(1.0, 2.0, 4.0))), IndexError),
         (
             keyword_arg_fn,
             ((), dict(idx="x", seq=(1, 2, 4))),
@@ -163,6 +133,71 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                     )
                 ],
             ),
+        ),
+        (
+            keyword_arg_fn,
+            ((), dict(idx=0, seq=("string",))),
+            FunctionReturnTypeCheckingError(
+                keyword_arg_fn,  # mypy: ignore[arg-type]
+                InvalidReturnValue(float, "string"),
+            ),
+        ),
+        (type_error_function, ((), {}), TypeError),
+        pt.param(type_error_function, ((), {}), None, marks=pt.mark.xfail),
+        (type_error_function, ((), dict(kw=None)), FunctionBindingError),
+        (
+            type_error_function,
+            ((3.0,), dict()),
+            FunctionArgumentsTypeCheckingError(
+                type_error_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("args", Parameter.VAR_POSITIONAL, annotation=int), (3.0,)
+                    )
+                ],
+            ),
+        ),
+        (variadic_arg_function, ((), {}), ()),
+        (variadic_arg_function, ((True,), {}), (True,)),
+        (variadic_arg_function, ((True, False), {}), (True, False)),
+        (
+            variadic_arg_function,
+            (("b", "a"), {}),
+            FunctionArgumentsTypeCheckingError(
+                variadic_arg_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("args", Parameter.VAR_POSITIONAL, annotation=bool), ("b", "a")
+                    )
+                ],
+            ),
+        ),
+        (variadic_kwarg_function, ((), {}), {}),
+        (variadic_kwarg_function, ((), dict(a="b")), dict(a="b")),
+        (variadic_kwarg_function, ((), dict(a="b", b="c")), dict(b="c", a="b")),
+        (variadic_kwarg_function, ((), {"invalid id": "oops"}), {"invalid id": "oops"}),
+        (variadic_kwarg_function, ((3,), dict(a="b", b="c", c="d")), FunctionBindingError),
+        (
+            variadic_kwarg_function,
+            ((), dict(a=5, b=10)),
+            FunctionArgumentsTypeCheckingError(
+                variadic_kwarg_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("kwargs", Parameter.VAR_KEYWORD, annotation=str), dict(a=5, b=10)
+                    )
+                ],
+            ),
+        ),
+        (
+            fully_mixed_function,
+            (("pos_one", "pos_two"), dict(keyword=4.0, mixed=3)),
+            ("pos_one", "pos_two", 3, 4.0),
+        ),
+        (
+            fully_mixed_function,
+            (("pos_one", "pos_two", 3, False, True), dict(kwarg=(), keyword=6.0, kwarg2=((),))),
+            ("pos_one", "pos_two", 3, False, True, 6.0, (), ((),)),
         ),
         (
             fully_mixed_function,
@@ -205,22 +240,6 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             ),
         ),
         (
-            partially_typed_arguments_function,
-            ((None, object(), 3.0, object()), {}),
-            FunctionArgumentsTypeCheckingError(
-                partially_typed_arguments_function,  # mypy: ignore[arg-type]
-                [
-                    InvalidArgument(
-                        Parameter("a", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), None
-                    ),
-                    InvalidArgument(
-                        Parameter("c", Parameter.POSITIONAL_OR_KEYWORD, annotation=str), 3.0
-                    ),
-                ],
-            ),
-        ),
-        (untyped_arguments_function, ((object(),) * 3, {}), FunctionBindingError),
-        (
             fully_mixed_function,
             (("pos_one", "pos_two", 3, False, True, 7), dict(kwarg=(), keyword=6.0, kwarg2=((),))),
             FunctionArgumentsTypeCheckingError(
@@ -229,31 +248,6 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                     InvalidArgument(
                         Parameter("args", Parameter.VAR_POSITIONAL, annotation=bool),
                         (False, True, 7),
-                    )
-                ],
-            ),
-        ),
-        (
-            variadic_arg_function,
-            (("b", "a"), {}),
-            FunctionArgumentsTypeCheckingError(
-                variadic_arg_function,  # mypy: ignore[arg-type]
-                [
-                    InvalidArgument(
-                        Parameter("args", Parameter.VAR_POSITIONAL, annotation=bool), ("b", "a")
-                    )
-                ],
-            ),
-        ),
-        (variadic_kwarg_function, ((3,), dict(a="b", b="c", c="d")), FunctionBindingError),
-        (
-            variadic_kwarg_function,
-            ((), dict(a=5, b=10)),
-            FunctionArgumentsTypeCheckingError(
-                variadic_kwarg_function,  # mypy: ignore[arg-type]
-                [
-                    InvalidArgument(
-                        Parameter("kwargs", Parameter.VAR_KEYWORD, annotation=str), dict(a=5, b=10)
                     )
                 ],
             ),
@@ -274,14 +268,28 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                 ],
             ),
         ),
+        (partially_typed_arguments_function, ((1, True, "3", 4.0), {}), "abcd"),
+        (partially_typed_arguments_function, ((1, object(), "3", object()), {}), "abcd"),
         (
-            wrong_return_type_function,
-            ((), {}),
-            FunctionReturnTypeCheckingError(
-                wrong_return_type_function,  # mypy: ignore[arg-type]
-                InvalidReturnValue(str, 4),
+            partially_typed_arguments_function,
+            ((None, object(), 3.0, object()), {}),
+            FunctionArgumentsTypeCheckingError(
+                partially_typed_arguments_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("a", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), None
+                    ),
+                    InvalidArgument(
+                        Parameter("c", Parameter.POSITIONAL_OR_KEYWORD, annotation=str), 3.0
+                    ),
+                ],
             ),
         ),
+        (untyped_arguments_function, ((object(),), dict(y=object(), z=object())), 123),
+        (untyped_arguments_function, ((), dict(x=object(), y=object(), z=object())), 123),
+        (untyped_arguments_function, ((object(),) * 3, {}), FunctionBindingError),
+        (untyped_return_function, ((3,), {}), 3),
+        (invalid_return_type_function_with_args, ((True,), {}), True),
         (
             invalid_return_type_function_with_args,
             ((1,), {}),
@@ -303,13 +311,22 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             ),
         ),
         (
-            keyword_arg_fn,
-            ((), dict(idx=0, seq=("string",))),
+            wrong_return_type_function,
+            ((), {}),
             FunctionReturnTypeCheckingError(
-                keyword_arg_fn,  # mypy: ignore[arg-type]
-                InvalidReturnValue(float, "string"),
+                wrong_return_type_function,  # mypy: ignore[arg-type]
+                InvalidReturnValue(str, 4),
             ),
         ),
+        # Lambdas
+        (lambda x, y: x + y, ((1, 2), {}), 3),
+        (lambda *xs: xs, ((1, 2), {}), (1, 2)),
+        (lambda **ys: ys, ((), dict(a=1, b=2)), dict(a=1, b=2)),
+        (lambda *xs: xs, ((), {}), ()),
+        (lambda **ys: ys, ((), {}), {}),
+        (lambda x, y: x + y, ((), {}), FunctionBindingError),
+        (lambda *xs: xs, ((1, 2), dict(c=3)), FunctionBindingError),
+        (lambda **ys: ys, ((0,), dict(a=1, b=2)), FunctionBindingError),
         (
             incorrect_default_argument_function,
             ((5,), {}),
@@ -340,21 +357,6 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                     InvalidDefaultArgument(
                         Parameter("z", Parameter.KEYWORD_ONLY, default=None, annotation=bool), None
                     ),
-                ],
-            ),
-        ),
-        (lambda x, y: x + y, ((), {}), FunctionBindingError),
-        (lambda *xs: xs, ((1, 2), dict(c=3)), FunctionBindingError),
-        (lambda **ys: ys, ((0,), dict(a=1, b=2)), FunctionBindingError),
-        (
-            type_error_function,
-            ((3.0,), dict()),
-            FunctionArgumentsTypeCheckingError(
-                type_error_function,  # mypy: ignore[arg-type]
-                [
-                    InvalidArgument(
-                        Parameter("args", Parameter.VAR_POSITIONAL, annotation=int), (3.0,)
-                    )
                 ],
             ),
         ),
@@ -483,7 +485,7 @@ class_with_many_variants = ClassWithManyVariants()
         ),
     ],
 )
-def test_type_check_function_wrapped(
+def test_type_check_function_already_wrapped(
     fn: Callable, inputs: tuple[tuple[Any, ...], dict[str, Any]], expected: Any
 ) -> None:
     args, kwargs = inputs
@@ -725,7 +727,7 @@ def test_check_function_error_msg(error: FunctionTypeCheckingError, error_msg: s
 
 
 @pt.mark.typed
-def test_check_function_wrapping(subtests: pt.Subtests) -> None:
+def test_check_function_wrapping_properties(subtests: pt.Subtests) -> None:
     def foo(x: int) -> None: ...
 
     type_checked_foo = type_check(foo)
