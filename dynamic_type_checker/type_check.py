@@ -32,7 +32,7 @@ class InvalidDefault:
     default: object
 
     def __str__(self) -> str:
-        return f"Parameter `{self.parameter.replace(default=Parameter.empty)}` has default `{self.default}`"
+        return f"Parameter `{self.parameter.replace(default=Parameter.empty)}` has default `{self.default!r}`"
 
 
 @dataclass(frozen=True, repr=True)
@@ -41,7 +41,7 @@ class InvalidReturn:
     ret: object
 
     def __str__(self) -> str:
-        return f"Return expected `{format_type(self.annotation)}`, received `{self.ret}`"
+        return f"Return expected `{format_type(self.annotation)}`, received `{self.ret!r}`"
 
 
 class FunctionTypeCheckingError(DynamicTypeCheckingError):
@@ -66,7 +66,7 @@ class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingError):
 
     def __str__(self) -> str:
         error_components = (
-            f"Error while type checking default arguments of {self.function.__name__!r}:",
+            f"Error while type checking default arguments of {self.function.__name__!r}",
             *(f"- {default_argument}" for default_argument in self.default_arguments),
             f"Signature is `{self.signature}`",
         )
@@ -86,7 +86,7 @@ class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingError):
 
     def __str__(self) -> str:
         error_components = (
-            f"Error while type checking parameters of {self.function.__name__!r}:",
+            f"Error while type checking arguments to {self.function.__name__!r}",
             *(f"- {argument}" for argument in self.arguments),
             f"Signature is `{self.signature}`",
         )
@@ -105,7 +105,7 @@ class FunctionReturnTypeCheckingError(FunctionTypeCheckingError):
 
     def __str__(self) -> str:
         error_components = (
-            f"Error while type checking return of {self.function.__name__!r}:",
+            f"Error while type checking return value from {self.function.__name__!r}",
             f"- {self.ret}",
             f"Signature is `{self.signature}`",
         )
