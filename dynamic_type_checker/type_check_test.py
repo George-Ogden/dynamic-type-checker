@@ -61,7 +61,7 @@ from .type_check import type_check
         ),
         # classmethod
         (
-            classmethod(positional_only_arg_fn),
+            classmethod(positional_only_arg_fn),  # mypy: ignore[arg-type]
             snapshot(
                 "Currently, only functions are supported by `type_check`, got `<classmethod(<function positional_only_arg_fn at [ID]>)>`."
             ),
@@ -734,7 +734,7 @@ def test_check_function_wrapping(subtests: pt.Subtests) -> None:
         assert replace_id(str(type_checked_foo)) == replace_id(str(foo))
 
     with subtests.test("name"):
-        assert type_checked_foo.__name__ == foo.__name__  # mypy: ignore[missing-attribute]  # ty: ignore[missing-attribute]
+        assert type_checked_foo.__name__ == foo.__name__  # ty: ignore[missing-attribute]
 
     with subtests.test("docs"):
         assert type_checked_foo.__doc__ == foo.__doc__

@@ -7,6 +7,7 @@ from unittest import mock
 
 from debug import pprint
 import pytest as pt
+from typing_extensions import TypeForm
 
 from .check_type import check_type
 from .config import CONFIG, UnknownTypeBehaviour
@@ -113,10 +114,10 @@ from .utils import TypeAnnotation
         (typing.Literal[False], 0, False),
         (typing.Literal[False], False, True),
         (typing.Literal[False], True, False),
-        (typing.Literal["abcd"], True, False),
-        (typing.Literal["abcd", "ef"], "e", False),
-        (typing.Literal["abcd", "ef"], "abcd", True),
-        (typing.Literal["abcd", "ef"], "ef", True),
+        (TypeForm(typing.Literal["abcd"]), True, False),
+        (TypeForm(typing.Literal["abcd", "ef"]), "e", False),
+        (TypeForm(typing.Literal["abcd", "ef"]), "abcd", True),
+        (TypeForm(typing.Literal["abcd", "ef"]), "ef", True),
         (typing.Literal[Bull.Twoo], Bull.Twoo, True),
         (typing.Literal[Bull.Twoo], Bull.Faws, False),
         (typing.Literal[1], Bull.Twoo, False),
