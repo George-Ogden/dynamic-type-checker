@@ -32,8 +32,8 @@ from .type_check import (
     FunctionReturnTypeCheckingError,
     FunctionTypeCheckingError,
     InvalidArgument,
-    InvalidDefault,
-    InvalidReturn,
+    InvalidDefaultArgument,
+    InvalidReturnValue,
     type_check,
 )
 
@@ -276,7 +276,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             ((), {}),
             FunctionReturnTypeCheckingError(
                 wrong_return_type_function,  # mypy: ignore[arg-type]
-                InvalidReturn(str, 4),
+                InvalidReturnValue(str, 4),
             ),
         ),
         (
@@ -284,7 +284,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             ((1,), {}),
             FunctionReturnTypeCheckingError(
                 invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
-                InvalidReturn(bool, 1),
+                InvalidReturnValue(bool, 1),
             ),
         ),
         (
@@ -304,7 +304,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             ((), dict(idx=0, seq=("string",))),
             FunctionReturnTypeCheckingError(
                 keyword_arg_fn,  # mypy: ignore[arg-type]
-                InvalidReturn(float, "string"),
+                InvalidReturnValue(float, "string"),
             ),
         ),
         (
@@ -313,7 +313,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             FunctionDefaultArgumentsTypeCheckingError(
                 incorrect_default_argument_function,  # mypy: ignore[arg-type]
                 [
-                    InvalidDefault(
+                    InvalidDefaultArgument(
                         Parameter(
                             "x", Parameter.POSITIONAL_OR_KEYWORD, default="str", annotation=int
                         ),
@@ -328,13 +328,13 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             FunctionDefaultArgumentsTypeCheckingError(
                 incorrect_default_arguments_function,  # mypy: ignore[arg-type]
                 [
-                    InvalidDefault(
+                    InvalidDefaultArgument(
                         Parameter(
                             "y", Parameter.POSITIONAL_OR_KEYWORD, default=3.5, annotation=int
                         ),
                         3.5,
                     ),
-                    InvalidDefault(
+                    InvalidDefaultArgument(
                         Parameter("z", Parameter.KEYWORD_ONLY, default=None, annotation=bool), None
                     ),
                 ],
@@ -414,7 +414,7 @@ class_with_many_variants = ClassWithManyVariants()
             ((0,), dict(r=None)),
             FunctionReturnTypeCheckingError(
                 ClassWithManyVariants.raw_class_method,  # mypy: ignore[arg-type]
-                InvalidReturn(int, None),
+                InvalidReturnValue(int, None),
             ),
         ),
         (ClassWithManyVariants.instance_method, ((None, 1, 2), dict(r=None)), FunctionBindingError),
@@ -441,7 +441,7 @@ class_with_many_variants = ClassWithManyVariants()
             ((7,), dict(r="false")),
             FunctionReturnTypeCheckingError(
                 ClassWithManyVariants.raw_instance_method,  # mypy: ignore[arg-type]
-                InvalidReturn(int, "false"),
+                InvalidReturnValue(int, "false"),
             ),
         ),
         (
@@ -449,7 +449,7 @@ class_with_many_variants = ClassWithManyVariants()
             ((), {}),
             FunctionReturnTypeCheckingError(
                 ClassWithManyVariants.raw_invalid_property_method,  # mypy: ignore[arg-type]
-                InvalidReturn(str, 0),
+                InvalidReturnValue(str, 0),
             ),
         ),
     ],
@@ -592,7 +592,7 @@ def test_type_check_function_wrapped(
         (
             FunctionReturnTypeCheckingError(
                 keyword_arg_fn,  # mypy: ignore[arg-type]
-                InvalidReturn(float, "string"),
+                InvalidReturnValue(float, "string"),
             ),
             snapshot(
                 "Error while type checking return value from 'keyword_arg_fn'↩ - Return expected `float`, received `'string'`↩ Signature is `keyword_arg_fn(*, seq: tuple, idx: int) -> float`"
@@ -601,7 +601,7 @@ def test_type_check_function_wrapped(
         (
             FunctionReturnTypeCheckingError(
                 invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
-                InvalidReturn(float, 2),
+                InvalidReturnValue(float, 2),
             ),
             snapshot(
                 "Error while type checking return value from 'invalid_return_type_function_with_args'↩ - Return expected `float`, received `2`↩ Signature is `invalid_return_type_function_with_args(x: int) -> bool`"
@@ -611,7 +611,7 @@ def test_type_check_function_wrapped(
             FunctionDefaultArgumentsTypeCheckingError(
                 incorrect_default_argument_function,  # mypy: ignore[arg-type]
                 [
-                    InvalidDefault(
+                    InvalidDefaultArgument(
                         Parameter(
                             "x", Parameter.POSITIONAL_OR_KEYWORD, default="str", annotation=int
                         ),
@@ -627,13 +627,13 @@ def test_type_check_function_wrapped(
             FunctionDefaultArgumentsTypeCheckingError(
                 incorrect_default_arguments_function,  # mypy: ignore[arg-type]
                 [
-                    InvalidDefault(
+                    InvalidDefaultArgument(
                         Parameter(
                             "y", Parameter.POSITIONAL_OR_KEYWORD, default=3.5, annotation=int
                         ),
                         3.5,
                     ),
-                    InvalidDefault(
+                    InvalidDefaultArgument(
                         Parameter("z", Parameter.KEYWORD_ONLY, default=None, annotation=bool), None
                     ),
                 ],
@@ -683,7 +683,7 @@ def test_type_check_function_wrapped(
         (
             FunctionReturnTypeCheckingError(
                 ClassWithManyVariants.raw_invalid_property_method,  # mypy: ignore[arg-type]
-                InvalidReturn(str, 0),
+                InvalidReturnValue(str, 0),
             ),
             snapshot(
                 "Error while type checking return value from 'raw_invalid_property_method'↩ - Return expected `str`, received `0`↩ Signature is `raw_invalid_property_method(self) -> str`"
