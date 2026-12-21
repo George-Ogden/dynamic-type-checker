@@ -132,6 +132,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         (positional_only_arg_fn, ((), {}), FunctionBindingError),
         (positional_only_arg_fn, ((1, 2), {}), FunctionBindingError),
         (positional_only_arg_fn, ((), dict(keyword=3)), FunctionBindingError),
+        (type_error_function, ((), dict(kw=None)), FunctionBindingError),
         (
             positional_only_arg_fn,
             (("4",), {}),
@@ -343,6 +344,18 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         (lambda x, y: x + y, ((), {}), FunctionBindingError),
         (lambda *xs: xs, ((1, 2), dict(c=3)), FunctionBindingError),
         (lambda **ys: ys, ((0,), dict(a=1, b=2)), FunctionBindingError),
+        (
+            type_error_function,
+            ((3.0,), dict()),
+            FunctionArgumentsTypeCheckingError(
+                type_error_function,  # mypy: ignore[arg-type]
+                [
+                    InvalidArgument(
+                        Parameter("args", Parameter.VAR_POSITIONAL, annotation=int), (3.0,)
+                    )
+                ],
+            ),
+        ),
     ],
 )
 def test_type_check_function(

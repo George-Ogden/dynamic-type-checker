@@ -60,7 +60,7 @@ def keyword_arg_fn(*, seq: tuple, idx: int) -> float:
     return seq[idx]
 
 
-def type_error_function() -> NoReturn:
+def type_error_function(*args: int) -> NoReturn:
     raise TypeError()
 
 
