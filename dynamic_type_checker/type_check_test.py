@@ -7,6 +7,16 @@ from inline_snapshot import snapshot
 import pytest as pt
 from utils.test_utils import check_for_errors
 
+from .errors import (
+    FunctionArgumentsTypeCheckingError,
+    FunctionBindingError,
+    FunctionDefaultArgumentsTypeCheckingError,
+    FunctionReturnTypeCheckingError,
+    FunctionTypeCheckingError,
+    InvalidArgument,
+    InvalidDefaultArgument,
+    InvalidReturnValue,
+)
 from .test_utils import (
     CallableClass,
     fully_mixed_function,
@@ -25,17 +35,7 @@ from .test_utils import (
     variadic_kwarg_function,
     wrong_return_type_function,
 )
-from .type_check import (
-    FunctionArgumentsTypeCheckingError,
-    FunctionBindingError,
-    FunctionDefaultArgumentsTypeCheckingError,
-    FunctionReturnTypeCheckingError,
-    FunctionTypeCheckingError,
-    InvalidArgument,
-    InvalidDefaultArgument,
-    InvalidReturnValue,
-    type_check,
-)
+from .type_check import type_check
 
 
 @pt.mark.parametrize(
