@@ -150,39 +150,35 @@ def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
             f"Currently, only functions are supported by `type_check`, got `{f!r}`."
         )
     signature = inspect.signature(f)
-    check_default_arguments(f, signature=signature)
+    validate_default_arguments(f, signature=signature)
 
     @functools.wraps(f)
     def check_function(*args: P.args, **kwargs: P.kwargs) -> R:
-        check_arguments(f, args=args, kwargs=kwargs, signature=signature)
+        validate_arguments(f, args=args, kwargs=kwargs, signature=signature)
         return_value = f(*args, **kwargs)
-        check_return_value(f, return_value, signature=signature)
+        validate_return_value(f, return_value, signature=signature)
         return return_value
 
     return check_function
 
 
-def check_default_arguments(f: types.FunctionType, /, *, signature: Signature) -> None:
+def validate_default_arguments(f: types.FunctionType, /, *, signature: Signature) -> None:
     invalid_arguments = [
-        InvalidDefaultArgument(parameter, parameter.default)
+        default_argument
         for parameter in signature.parameters.values()
-        if parameter.default is not Parameter.empty
-        and not check_parameter(parameter, parameter.default)
+        if (default_argument := invalid_default_argument(parameter)) is not None
     ]
     if invalid_arguments:
         raise FunctionDefaultArgumentsTypeCheckingError(f, invalid_arguments)
 
 
-def check_return_value(f: types.FunctionType, /, ret: object, *, signature: Signature) -> None:
-    if signature.return_annotation is not Parameter.empty and not check_type(
-        signature.return_annotation, ret
-    ):
-        raise FunctionReturnTypeCheckingError(
-            f, InvalidReturnValue(signature.return_annotation, ret)
-        )
+def invalid_default_argument(parameter: Parameter) -> InvalidDefaultArgument | None:
+    if parameter.default is Parameter.empty or check_parameter(parameter, parameter.default):
+        return None
+    return InvalidDefaultArgument(parameter, parameter.default)
 
 
-def check_arguments(
+def validate_arguments(
     f: types.FunctionType,
     /,
     args: tuple[object, ...],
@@ -195,24 +191,46 @@ def check_arguments(
         binding.apply_defaults()
     except TypeError as e:
         raise FunctionBindingError(f, e) from e
+
     invalid_arguments = [
-        InvalidArgument(parameter, argument)
+        argument
         for name, parameter in signature.parameters.items()
-        if not check_parameter(parameter, argument := binding.arguments[name])
+        if (argument := invalid_argument(parameter, binding.arguments[name])) is not None
     ]
     if invalid_arguments:
         raise FunctionArgumentsTypeCheckingError(f, invalid_arguments)
 
 
+def invalid_argument(parameter: Parameter, argument: object) -> InvalidArgument | None:
+    if check_parameter(parameter, argument):
+        return None
+    return InvalidArgument(parameter, argument)
+
+
+def validate_return_value(f: types.FunctionType, /, ret: object, *, signature: Signature) -> None:
+    if (return_value := invalid_return_value(signature.return_annotation, ret)) is not None:
+        raise FunctionReturnTypeCheckingError(f, return_value)
+
+
+def invalid_return_value(
+    annotation: TypeAnnotation | type[inspect._empty], ret: object
+) -> InvalidReturnValue | None:
+    if check_annotation(annotation, ret):
+        return None
+    return InvalidReturnValue(annotation, ret)
+
+
 def check_parameter(parameter: Parameter, argument: object) -> bool:
-    if parameter.annotation is Parameter.empty:
-        return True
     match parameter.kind:
         case Parameter.VAR_POSITIONAL:
             assert isinstance(argument, tuple)
-            return all(check_type(parameter.annotation, arg) for arg in argument)
+            return all(check_annotation(parameter.annotation, arg) for arg in argument)
         case Parameter.VAR_KEYWORD:
             assert isinstance(argument, dict)
-            return all(check_type(parameter.annotation, arg) for arg in argument.values())
+            return all(check_annotation(parameter.annotation, arg) for arg in argument.values())
         case _:
-            return check_type(parameter.annotation, argument)
+            return check_annotation(parameter.annotation, argument)
+
+
+def check_annotation(annotation: TypeAnnotation | type[inspect._empty], ret: object) -> bool:
+    return annotation is Parameter.empty or check_type(annotation, ret)
