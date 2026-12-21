@@ -18,6 +18,12 @@ from .utils import TypeAnnotation
 
 
 def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
+    """
+    Dynamically validate the arguments and return value of a function.
+
+    This offers fairly limited support, but will be extended in the future.
+    It uses `check_type` under the hood, so both will grow together.
+    """
     if not inspect.isfunction(f):
         raise NotImplementedError(
             f"Currently, only functions are supported by `type_check`, got `{f!r}`."
@@ -26,13 +32,13 @@ def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
     validate_default_arguments(f, signature=signature)
 
     @functools.wraps(f)
-    def check_function(*args: P.args, **kwargs: P.kwargs) -> R:
+    def validate_function(*args: P.args, **kwargs: P.kwargs) -> R:
         validate_arguments(f, args=args, kwargs=kwargs, signature=signature)
         return_value = f(*args, **kwargs)
         validate_return_value(f, return_value, signature=signature)
         return return_value
 
-    return check_function
+    return validate_function
 
 
 def validate_default_arguments(f: types.FunctionType, /, *, signature: Signature) -> None:
