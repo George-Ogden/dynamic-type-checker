@@ -1,7 +1,7 @@
 from collections.abc import Callable, Mapping
 import functools
 import inspect
-from inspect import Parameter, Signature
+from inspect import BoundArguments, Parameter, Signature
 import types
 
 from .check_type import check_type
@@ -65,12 +65,7 @@ def validate_arguments(
     *,
     signature: Signature,
 ) -> None:
-    try:
-        binding = signature.bind(*args, **kwargs)
-        binding.apply_defaults()
-    except TypeError as e:
-        raise FunctionBindingError(f, e) from e
-
+    binding = bind_arguments(f, args, kwargs, signature=signature)
     invalid_arguments = [
         argument
         for name, parameter in signature.parameters.items()
@@ -78,6 +73,23 @@ def validate_arguments(
     ]
     if invalid_arguments:
         raise FunctionArgumentsTypeCheckingError(f, invalid_arguments)
+
+
+def bind_arguments(
+    f: types.FunctionType,
+    /,
+    args: tuple[object, ...],
+    kwargs: Mapping[str, object],
+    *,
+    signature: Signature,
+) -> BoundArguments:
+    try:
+        binding = signature.bind(*args, **kwargs)
+        binding.apply_defaults()
+    except TypeError as e:
+        raise FunctionBindingError(f, e) from e
+
+    return binding
 
 
 def invalid_argument(parameter: Parameter, argument: object) -> InvalidArgument | None:
