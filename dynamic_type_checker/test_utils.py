@@ -3,7 +3,7 @@
 # ty: ignore[invalid-type-form,cyclic-type-alias-definition]
 import enum
 import re
-from typing import Any, Literal, NoReturn, TypeAlias, TypeAliasType
+from typing import Any, Literal, NoReturn, TypeAlias, TypeAliasType, overload
 
 
 class EmptyClass: ...
@@ -116,6 +116,18 @@ def incorrect_default_arguments_function(  # mypy: ignore[no-untyped-def]
     z: bool = None,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]  # ruff: ignore[implicit-optional]
 ) -> int:
     return 7
+
+
+@overload
+def overloaded_function(x: Literal[True], y: bool) -> Literal[False]: ...
+
+
+@overload
+def overloaded_function(x: Literal[False], y: bool) -> Literal[True]: ...
+
+
+def overloaded_function(x: bool, y: bool) -> bool:
+    return y
 
 
 class CallableClass:

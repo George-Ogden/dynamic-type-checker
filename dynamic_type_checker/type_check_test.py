@@ -25,6 +25,7 @@ from .test_utils import (
     invalid_return_type_function_with_args,
     keyword_arg_fn,
     no_argument_function,
+    overloaded_function,
     partially_typed_arguments_function,
     positional_keyword_arg_fn,
     positional_only_arg_fn,
@@ -356,6 +357,20 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                     )
                 ],
             ),
+        ),
+        pt.param(
+            overloaded_function,
+            ((False, False), {}),
+            FunctionReturnTypeCheckingError,
+            marks=pt.mark.xfail,
+        ),
+        (overloaded_function, ((False, True), {}), True),
+        (overloaded_function, ((True, False), {}), False),
+        pt.param(
+            overloaded_function,
+            ((True, True), {}),
+            FunctionReturnTypeCheckingError,
+            marks=pt.mark.xfail,
         ),
     ],
 )
