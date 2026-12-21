@@ -103,6 +103,11 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
         (positional_only_arg_fn, ((), dict(keyword=3)), TypeError),
         (untyped_return_function, ((3,), {}), 3),
         (invalid_return_type_function_with_args, ((True,), {}), True),
+        (lambda x, y: x + y, ((1, 2), {}), 3),
+        (lambda *xs: xs, ((1, 2), {}), (1, 2)),
+        (lambda **ys: ys, ((), dict(a=1, b=2)), dict(a=1, b=2)),
+        (lambda *xs: xs, ((), {}), ()),
+        (lambda **ys: ys, ((), {}), {}),
         (
             positional_only_arg_fn,
             (("4",), {}),
@@ -310,6 +315,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
                 ],
             ),
         ),
+        (lambda x, y: x + y, ((), {}), TypeError),
+        (lambda *xs: xs, ((1, 2), dict(c=3)), TypeError),
+        (lambda **ys: ys, ((0,), dict(a=1, b=2)), TypeError),
     ],
 )
 def test_type_check_function(
