@@ -1,4 +1,5 @@
 from collections.abc import Callable
+import functools
 import inspect
 from inspect import Parameter
 from typing import Any
@@ -496,6 +497,28 @@ def test_type_check_function_already_wrapped(
         assert type(e.value) is expected
     if isinstance(expected, FunctionTypeCheckingError):
         assert e.value == expected
+
+
+@pt.mark.typed
+def test_cached_function() -> None:
+
+    def uncached_function(x: Any, y: int) -> int:
+        return x
+
+    cached_function = functools.cache(type_check(uncached_function))
+
+    a = 1 << 123
+    b = int(float(a))
+    assert a is not b
+    assert cached_function(a, 4) is cached_function(b, 4)
+
+    with pt.raises(FunctionArgumentsTypeCheckingError) as e1:
+        cached_function(3, 4.5)
+    assert e1.value.function is uncached_function
+
+    with pt.raises(FunctionReturnTypeCheckingError) as e2:
+        cached_function(3.5, 4)
+    assert e2.value.function is uncached_function
 
 
 @pt.mark.parametrize(
