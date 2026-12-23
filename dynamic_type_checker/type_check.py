@@ -46,6 +46,8 @@ def type_check[**P, R](
     """
     Dynamically validate the arguments and return value of a function.
 
+    It is possible to opt out of either with `validate_arguments=False` or `validate_return=False`.
+
     This offers fairly limited support, but will be extended in the future.
     It uses `check_type` under the hood, so both will grow together.
     """
