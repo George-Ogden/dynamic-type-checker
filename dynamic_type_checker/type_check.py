@@ -28,7 +28,9 @@ class _TypeCheckProtocol(Protocol):
 
 
 @overload
-def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]: ...
+def type_check[**P, R](
+    f: Callable[P, R], /, *, validate_arguments: bool = True, validate_return: bool = True
+) -> Callable[P, R]: ...
 
 
 @overload

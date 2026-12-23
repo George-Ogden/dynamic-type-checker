@@ -492,6 +492,8 @@ def test_type_check_function_partial(
         assert type(e.value) is expected
     if isinstance(expected, FunctionTypeCheckingError):
         assert e.value == expected
+    with check_for_errors(error) as e:
+        assert type_check(fn, **type_check_kwargs)(*args, **kwargs) == expected
 
 
 class ClassWithManyVariants:
