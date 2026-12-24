@@ -6,6 +6,7 @@ import pytest as pt
 from .errors import MalformedTypeError, StrictCastError, UnknownTypeError
 from .strict_cast import strict_cast
 from .test_utils import InvalidLiteral
+from .wrapped_types import WrappedType
 
 
 @pt.mark.parametrize(
@@ -57,6 +58,6 @@ def test_strict_cast_unsupported_type() -> None:
     ],
 )
 def test_strict_cast_error_msg(typ: Any, obj: object, error_msg: str) -> None:
-    error = StrictCastError(typ, obj)
+    error = StrictCastError(WrappedType.validate(typ), obj)
     assert isinstance(error, TypeError)
     assert str(error) == error_msg

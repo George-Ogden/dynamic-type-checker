@@ -2,8 +2,8 @@ from typing import Any, overload
 
 from typing_extensions import TypeForm
 
-from .check_type import check_type
 from .errors import StrictCastError
+from .wrapped_types import WrappedType
 
 
 @overload
@@ -21,6 +21,7 @@ def strict_cast(typ: Any, obj: object, /) -> Any:
     If there is an issue with `typ`, a `MalformedTypeError` is raised.
     If the type is not supported, a `NotImplementedError` is raised.
     """
-    if check_type(typ, obj):
+    wrapped_typ = WrappedType.validate(typ)
+    if wrapped_typ.check(obj):
         return obj
-    raise StrictCastError(typ, obj)
+    raise StrictCastError(wrapped_typ, obj)

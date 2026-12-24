@@ -5,12 +5,11 @@ from typing import ClassVar, Self
 
 import attrs
 
-from ..errors import MalformedTypeError
-from ..errors.malformed_type import NestedMalformedTypeError
+from ..errors.malformed_type import MalformedTypeError, NestedMalformedTypeError
 from ..utils import TypeAnnotation, format_type
 
 
-@attrs.frozen(slots=True)
+@attrs.frozen(slots=True, repr=True)
 class WrappedType(abc.ABC):
     _wrapped_types: ClassVar[list[type[WrappedType]]] = []
     python_type: TypeAnnotation
