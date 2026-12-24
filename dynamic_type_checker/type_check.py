@@ -4,6 +4,7 @@ import inspect
 from inspect import BoundArguments, Parameter, Signature
 import types
 from typing import Any, Protocol, overload
+import warnings
 
 from typing_extensions import sentinel
 
@@ -18,6 +19,7 @@ from .errors import (
     InvalidReturnValue,
 )
 from .utils import TypeAnnotation
+from .warnings import DisabledTypeCheckingWarning
 
 _Missing = sentinel("_Missing")
 
@@ -71,6 +73,13 @@ def _type_check[**P, R](
         raise NotImplementedError(
             f"Currently, only functions are supported by `type_check`, got `{f!r}`."
         )
+    if not _validate_arguments and not _validate_return:
+        warnings.warn(
+            f"Both `validate_arguments` and `validate_return` are set to `False`. `{f.__name__}` will not be type checked.",
+            DisabledTypeCheckingWarning,
+            stacklevel=3,
+        )
+        return f
     signature = inspect.signature(f)
     if _validate_arguments:
         validate_default_arguments(f, signature=signature)

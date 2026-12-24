@@ -39,6 +39,7 @@ from .test_utils import (
     wrong_return_type_function,
 )
 from .type_check import type_check
+from .warnings import DisabledTypeCheckingWarning
 
 
 @pt.mark.parametrize(
@@ -478,6 +479,7 @@ def test_type_check_function(
         ),
     ],
 )
+@pt.mark.filterwarnings("ignore::dynamic_type_checker.warnings.DisabledTypeCheckingWarning")
 def test_type_check_function_partial(
     fn: Callable,
     inputs: tuple[tuple[Any, ...], dict[str, Any]],
@@ -494,6 +496,22 @@ def test_type_check_function_partial(
         assert e.value == expected
     with check_for_errors(error) as e:
         assert type_check(fn, **type_check_kwargs)(*args, **kwargs) == expected
+
+
+@pt.mark.typed
+def test_check_non_checked_function_warning() -> None:
+    with pt.warns(DisabledTypeCheckingWarning) as record:
+        checked_no_argument_function = type_check(
+            no_argument_function, validate_arguments=False, validate_return=False
+        )
+    assert checked_no_argument_function is no_argument_function
+
+    assert len(record) == 1
+    w = record[0]
+    assert str(w.message) == snapshot(
+        "Both `validate_arguments` and `validate_return` are set to `False`. `no_argument_function` will not be type checked."
+    )
+    assert w.filename == __file__
 
 
 class ClassWithManyVariants:
