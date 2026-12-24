@@ -1,4 +1,5 @@
 from collections.abc import Callable
+import functools
 import inspect
 from inspect import Parameter
 from typing import Any
@@ -38,6 +39,7 @@ from .test_utils import (
     wrong_return_type_function,
 )
 from .type_check import type_check
+from .warnings import DisabledTypeCheckingWarning
 
 
 @pt.mark.parametrize(
@@ -389,6 +391,129 @@ def test_type_check_function(
         assert e.value == expected
 
 
+@pt.mark.parametrize(
+    "fn, inputs, type_check_kwargs, expected",
+    [
+        # All combinations.
+        (no_argument_function, ((), {}), dict(), None),
+        (no_argument_function, ((), {}), dict(validate_arguments=True), None),
+        (no_argument_function, ((), {}), dict(validate_arguments=False), None),
+        (no_argument_function, ((), {}), dict(validate_return=True), None),
+        (no_argument_function, ((), {}), dict(validate_return=False), None),
+        (
+            no_argument_function,
+            ((), {}),
+            dict(validate_arguments=False, validate_return=False),
+            None,
+        ),
+        (
+            no_argument_function,
+            ((), {}),
+            dict(validate_arguments=True, validate_return=False),
+            None,
+        ),
+        (
+            no_argument_function,
+            ((), {}),
+            dict(validate_arguments=False, validate_return=True),
+            None,
+        ),
+        (no_argument_function, ((), {}), dict(validate_arguments=True, validate_return=True), None),
+        # Different errors based on args.
+        (
+            positional_only_arg_fn,
+            (("4",), {}),
+            dict(validate_arguments=True),
+            FunctionArgumentsTypeCheckingError,
+        ),
+        (positional_only_arg_fn, ((1, 2), {}), dict(validate_arguments=True), FunctionBindingError),
+        (positional_only_arg_fn, ((1, 2), {}), dict(validate_arguments=False), TypeError),
+        (
+            positional_only_arg_fn,
+            ((2.5,), {}),
+            dict(validate_arguments=False),
+            FunctionReturnTypeCheckingError,
+        ),
+        (
+            positional_only_arg_fn,
+            ((2.5,), {}),
+            dict(validate_arguments=False, validate_return=False),
+            3.5,
+        ),
+        (
+            positional_only_arg_fn,
+            (("4",), {}),
+            dict(validate_arguments=False, validate_return=False),
+            TypeError,
+        ),
+        # Argument default checking
+        (
+            incorrect_default_argument_function,
+            ((), {}),
+            dict(validate_arguments=False),
+            FunctionReturnTypeCheckingError,
+        ),
+        (
+            incorrect_default_argument_function,
+            (("oops",), {}),
+            dict(validate_arguments=False),
+            FunctionReturnTypeCheckingError,
+        ),
+        (
+            incorrect_default_argument_function,
+            (("oops",), {}),
+            dict(validate_arguments=False, validate_return=False),
+            "oops",
+        ),
+        (
+            incorrect_default_argument_function,
+            (("oops",), {}),
+            dict(validate_arguments=True, validate_return=False),
+            FunctionDefaultArgumentsTypeCheckingError,
+        ),
+        (
+            incorrect_default_arguments_function,
+            ((object(), 4), dict(z=False)),
+            dict(validate_arguments=False),
+            7,
+        ),
+    ],
+)
+@pt.mark.filterwarnings("ignore::dynamic_type_checker.warnings.DisabledTypeCheckingWarning")
+def test_type_check_function_partial(
+    fn: Callable,
+    inputs: tuple[tuple[Any, ...], dict[str, Any]],
+    type_check_kwargs: dict[str, bool],
+    expected: Any,
+) -> None:
+    args, kwargs = inputs
+    error = type(expected) if isinstance(expected, FunctionTypeCheckingError) else expected
+    with check_for_errors(error) as e:
+        assert type_check(**type_check_kwargs)(fn)(*args, **kwargs) == expected
+    if isinstance(expected, type) and issubclass(expected, Exception):
+        assert type(e.value) is expected
+    if isinstance(expected, FunctionTypeCheckingError):
+        assert e.value == expected
+    with check_for_errors(error) as e:
+        assert type_check(fn, **type_check_kwargs)(*args, **kwargs) == expected
+
+
+@pt.mark.typed
+def test_check_non_checked_function_warning() -> None:
+    with pt.warns(DisabledTypeCheckingWarning) as record:
+        checked_no_argument_function = type_check(
+            no_argument_function, validate_arguments=False, validate_return=False
+        )
+    assert checked_no_argument_function is no_argument_function
+
+    assert len(record) == 1
+    w = record[0]
+    assert str(w.message) == snapshot(
+        "Both `validate_arguments` and `validate_return` are set to `False`. `no_argument_function` will not be type checked."
+    )
+    assert w.filename == __file__
+
+
 class ClassWithManyVariants:
     def raw_static_method(a: int, *, r: Any = 0) -> int:  # mypy: ignore[misc]  # ruff: ignore[instance-method-receiver-not-named-self]
         return r
@@ -496,6 +621,28 @@ def test_type_check_function_already_wrapped(
         assert type(e.value) is expected
     if isinstance(expected, FunctionTypeCheckingError):
         assert e.value == expected
+
+
+@pt.mark.typed
+def test_cached_function() -> None:
+
+    def uncached_function(x: Any, y: int) -> int:
+        return x
+
+    cached_function = functools.cache(type_check(uncached_function))
+
+    a = 1 << 123
+    b = int(float(a))
+    assert a is not b
+    assert cached_function(a, 4) is cached_function(b, 4)
+
+    with pt.raises(FunctionArgumentsTypeCheckingError) as e1:
+        cached_function(3, 4.5)
+    assert e1.value.function is uncached_function
+
+    with pt.raises(FunctionReturnTypeCheckingError) as e2:
+        cached_function(3.5, 4)
+    assert e2.value.function is uncached_function
 
 
 @pt.mark.parametrize(

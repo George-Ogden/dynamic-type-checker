@@ -3,6 +3,10 @@ import functools
 import inspect
 from inspect import BoundArguments, Parameter, Signature
 import types
+from typing import Any, Protocol, overload
+import warnings
+
+from typing_extensions import sentinel
 
 from .check_type import check_type
 from .errors import (
@@ -15,27 +19,78 @@ from .errors import (
     InvalidReturnValue,
 )
 from .utils import TypeAnnotation
+from .warnings import DisabledTypeCheckingWarning
+
+_Missing = sentinel("_Missing")
 
 
-def type_check[**P, R](f: Callable[P, R], /) -> Callable[P, R]:
+class _TypeCheckProtocol(Protocol):
+    def __call__[**P, R](self, f: Callable[P, R], /) -> Callable[P, R]:
+        raise NotImplementedError()
+
+
+@overload
+def type_check[**P, R](
+    f: Callable[P, R], /, *, validate_arguments: bool = True, validate_return: bool = True
+) -> Callable[P, R]: ...
+
+
+@overload
+def type_check(
+    *, validate_arguments: bool = True, validate_return: bool = True
+) -> _TypeCheckProtocol: ...
+
+
+def type_check[**P, R](
+    f: Callable[P, R] | _Missing = _Missing,
+    *,
+    validate_arguments: bool = True,
+    validate_return: bool = True,
+) -> Any:
     """
     Dynamically validate the arguments and return value of a function.
+
+    It is possible to opt out of either with `validate_arguments=False` or `validate_return=False`.
 
     This offers fairly limited support, but will be extended in the future.
     It uses `check_type` under the hood, so both will grow together.
     """
+    if f is _Missing:
+        return functools.partial(
+            _type_check, _validate_arguments=validate_arguments, _validate_return=validate_return
+        )
+    return _type_check(f, _validate_arguments=validate_arguments, _validate_return=validate_return)
+
+
+def _type_check[**P, R](
+    f: Callable[P, R],
+    /,
+    *,  # Arguments start with underscore to prevent shadowing.
+    _validate_arguments: bool = True,
+    _validate_return: bool = True,
+) -> Callable[P, R]:
     if not inspect.isfunction(f):
         raise NotImplementedError(
             f"Currently, only functions are supported by `type_check`, got `{f!r}`."
         )
+    if not _validate_arguments and not _validate_return:
+        warnings.warn(
+            f"Both `validate_arguments` and `validate_return` are set to `False`. `{f.__name__}` will not be type checked.",
+            DisabledTypeCheckingWarning,
+            stacklevel=3,
+        )
+        return f
     signature = inspect.signature(f)
-    validate_default_arguments(f, signature=signature)
+    if _validate_arguments:
+        validate_default_arguments(f, signature=signature)
 
     @functools.wraps(f)
     def validate_function(*args: P.args, **kwargs: P.kwargs) -> R:
-        validate_arguments(f, args=args, kwargs=kwargs, signature=signature)
+        if _validate_arguments:
+            validate_arguments(f, args=args, kwargs=kwargs, signature=signature)
         return_value = f(*args, **kwargs)
-        validate_return_value(f, return_value, signature=signature)
+        if _validate_return:
+            validate_return_value(f, return_value, signature=signature)
         return return_value
 
     return validate_function
