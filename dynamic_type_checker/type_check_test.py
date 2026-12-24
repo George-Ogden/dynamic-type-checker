@@ -14,6 +14,7 @@ from .errors.function_checking import (
     FunctionDefaultArgumentsTypeCheckingError,
     FunctionReturnTypeCheckingError,
     FunctionTypeCheckingError,
+    FunctionWithSignature,
     InvalidArgument,
     InvalidDefaultArgument,
     InvalidReturnValue,
@@ -104,7 +105,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             positional_only_arg_fn,
             (("4",), {}),
             FunctionArgumentsTypeCheckingError(
-                positional_only_arg_fn,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    positional_only_arg_fn  # mypy: ignore[arg-type]
+                ),
                 [InvalidArgument(Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), "4")],
             ),
         ),
@@ -120,7 +123,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             keyword_arg_fn,
             ((), dict(idx="x", seq=(1, 2, 4))),
             FunctionArgumentsTypeCheckingError(
-                keyword_arg_fn,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(keyword_arg_fn),  # mypy: ignore[arg-type]
                 [InvalidArgument(Parameter("idx", Parameter.KEYWORD_ONLY, annotation=int), "x")],
             ),
         ),
@@ -128,7 +131,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             keyword_arg_fn,
             ((), dict(idx=3, seq=[1, 2])),
             FunctionArgumentsTypeCheckingError(
-                keyword_arg_fn,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(keyword_arg_fn),  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("seq", Parameter.KEYWORD_ONLY, annotation=tuple), [1, 2]
@@ -140,7 +143,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             keyword_arg_fn,
             ((), dict(idx=0, seq=("string",))),
             FunctionReturnTypeCheckingError(
-                keyword_arg_fn,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(keyword_arg_fn),  # mypy: ignore[arg-type]
                 InvalidReturnValue(float, "string"),
             ),
         ),
@@ -151,7 +154,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             type_error_function,
             ((3.0,), dict()),
             FunctionArgumentsTypeCheckingError(
-                type_error_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(type_error_function),  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("args", Parameter.VAR_POSITIONAL, annotation=int), (3.0,)
@@ -166,7 +169,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             variadic_arg_function,
             (("b", "a"), {}),
             FunctionArgumentsTypeCheckingError(
-                variadic_arg_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    variadic_arg_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidArgument(
                         Parameter("args", Parameter.VAR_POSITIONAL, annotation=bool), ("b", "a")
@@ -183,7 +188,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             variadic_kwarg_function,
             ((), dict(a=5, b=10)),
             FunctionArgumentsTypeCheckingError(
-                variadic_kwarg_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    variadic_kwarg_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidArgument(
                         Parameter("kwargs", Parameter.VAR_KEYWORD, annotation=str), dict(a=5, b=10)
@@ -210,7 +217,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             fully_mixed_function,
             ((1, 2), dict(keyword=4.0, mixed=3)),
             FunctionArgumentsTypeCheckingError(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(fully_mixed_function),  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("pos_one", Parameter.POSITIONAL_ONLY, annotation=str), 1
@@ -230,7 +237,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             fully_mixed_function,
             (("one", "two"), dict(keyword=None, mixed=())),
             FunctionArgumentsTypeCheckingError(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(fully_mixed_function),  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("mixed", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), ()
@@ -245,7 +252,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             fully_mixed_function,
             (("pos_one", "pos_two", 3, False, True, 7), dict(kwarg=(), keyword=6.0, kwarg2=((),))),
             FunctionArgumentsTypeCheckingError(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(fully_mixed_function),  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("args", Parameter.VAR_POSITIONAL, annotation=bool),
@@ -258,7 +265,7 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             fully_mixed_function,
             (("one", "two"), dict(keyword=1.0, mixed=None, kwarg=(), kwargx=[])),
             FunctionArgumentsTypeCheckingError(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(fully_mixed_function),  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("mixed", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), None
@@ -276,7 +283,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             partially_typed_arguments_function,
             ((None, object(), 3.0, object()), {}),
             FunctionArgumentsTypeCheckingError(
-                partially_typed_arguments_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    partially_typed_arguments_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidArgument(
                         Parameter("a", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), None
@@ -296,7 +305,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             invalid_return_type_function_with_args,
             ((1,), {}),
             FunctionReturnTypeCheckingError(
-                invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    invalid_return_type_function_with_args  # mypy: ignore[arg-type]
+                ),
                 InvalidReturnValue(bool, 1),
             ),
         ),
@@ -304,7 +315,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             invalid_return_type_function_with_args,
             (("one",), {}),
             FunctionArgumentsTypeCheckingError(
-                invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    invalid_return_type_function_with_args  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidArgument(
                         Parameter("x", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), "one"
@@ -316,7 +329,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             wrong_return_type_function,
             ((), {}),
             FunctionReturnTypeCheckingError(
-                wrong_return_type_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    wrong_return_type_function  # mypy: ignore[arg-type]
+                ),
                 InvalidReturnValue(str, 4),
             ),
         ),
@@ -333,7 +348,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             incorrect_default_argument_function,
             ((5,), {}),
             FunctionDefaultArgumentsTypeCheckingError(
-                incorrect_default_argument_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    incorrect_default_argument_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidDefaultArgument(
                         Parameter(
@@ -348,7 +365,9 @@ def test_type_check_non_function(obj: Any, error_msg: str) -> None:
             incorrect_default_arguments_function,
             ((object(), 4), dict(z=False)),
             FunctionDefaultArgumentsTypeCheckingError(
-                incorrect_default_arguments_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    incorrect_default_arguments_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidDefaultArgument(
                         Parameter(
@@ -557,7 +576,9 @@ class_with_many_variants = ClassWithManyVariants()
             ClassWithManyVariants.static_method,
             (("3",), {}),
             FunctionArgumentsTypeCheckingError(
-                ClassWithManyVariants.raw_static_method,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    ClassWithManyVariants.raw_static_method  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidArgument(
                         Parameter("a", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), "3"
@@ -569,7 +590,9 @@ class_with_many_variants = ClassWithManyVariants()
             ClassWithManyVariants.class_method,
             ((0,), dict(r=None)),
             FunctionReturnTypeCheckingError(
-                ClassWithManyVariants.raw_class_method,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    ClassWithManyVariants.raw_class_method  # mypy: ignore[arg-type]
+                ),
                 InvalidReturnValue(int, None),
             ),
         ),
@@ -578,7 +601,9 @@ class_with_many_variants = ClassWithManyVariants()
             ClassWithManyVariants.instance_method,
             ((None, 7.5), {}),
             FunctionArgumentsTypeCheckingError(
-                ClassWithManyVariants.raw_instance_method,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    ClassWithManyVariants.raw_instance_method  # mypy: ignore[arg-type]
+                ),
                 [InvalidArgument(Parameter("a", Parameter.POSITIONAL_ONLY, annotation=int), 7.5)],
             ),
         ),
@@ -586,7 +611,9 @@ class_with_many_variants = ClassWithManyVariants()
             class_with_many_variants.instance_method,
             ((7.5,), {}),
             FunctionArgumentsTypeCheckingError(
-                ClassWithManyVariants.raw_instance_method,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    ClassWithManyVariants.raw_instance_method  # mypy: ignore[arg-type]
+                ),
                 arguments=[
                     InvalidArgument(Parameter("a", Parameter.POSITIONAL_ONLY, annotation=int), 7.5)
                 ],
@@ -596,7 +623,9 @@ class_with_many_variants = ClassWithManyVariants()
             class_with_many_variants.instance_method,
             ((7,), dict(r="false")),
             FunctionReturnTypeCheckingError(
-                ClassWithManyVariants.raw_instance_method,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    ClassWithManyVariants.raw_instance_method  # mypy: ignore[arg-type]
+                ),
                 InvalidReturnValue(int, "false"),
             ),
         ),
@@ -604,7 +633,9 @@ class_with_many_variants = ClassWithManyVariants()
             lambda: class_with_many_variants.invalid_property_method,
             ((), {}),
             FunctionReturnTypeCheckingError(
-                ClassWithManyVariants.raw_invalid_property_method,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    ClassWithManyVariants.raw_invalid_property_method  # mypy: ignore[arg-type]
+                ),
                 InvalidReturnValue(str, 0),
             ),
         ),
@@ -650,7 +681,9 @@ def test_cached_function() -> None:
     [
         (
             FunctionArgumentsTypeCheckingError(
-                positional_only_arg_fn,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    positional_only_arg_fn  # mypy: ignore[arg-type]
+                ),
                 [InvalidArgument(Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), ())],
             ),
             snapshot(
@@ -659,7 +692,7 @@ def test_cached_function() -> None:
         ),
         (
             FunctionArgumentsTypeCheckingError(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(fully_mixed_function),  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("mixed", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), ()
@@ -675,7 +708,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionArgumentsTypeCheckingError(
-                partially_typed_arguments_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    partially_typed_arguments_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidArgument(
                         Parameter("a", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), None
@@ -691,7 +726,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionArgumentsTypeCheckingError(
-                untyped_arguments_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    untyped_arguments_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidArgument(
                         Parameter("z", Parameter.KEYWORD_ONLY, annotation=Parameter.empty), None
@@ -704,7 +741,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionArgumentsTypeCheckingError(
-                variadic_arg_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    variadic_arg_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidArgument(
                         Parameter("a", Parameter.VAR_POSITIONAL, annotation=bool), ("a", True, "c")
@@ -717,7 +756,7 @@ def test_cached_function() -> None:
         ),
         (
             FunctionArgumentsTypeCheckingError(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(fully_mixed_function),  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("kw", Parameter.VAR_KEYWORD, annotation=tuple),
@@ -731,7 +770,7 @@ def test_cached_function() -> None:
         ),
         (
             FunctionArgumentsTypeCheckingError(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(fully_mixed_function),  # mypy: ignore[arg-type]
                 [
                     InvalidArgument(
                         Parameter("pos_one", Parameter.POSITIONAL_ONLY, annotation=str), 1
@@ -755,7 +794,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionArgumentsTypeCheckingError(
-                variadic_kwarg_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    variadic_kwarg_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidArgument(
                         Parameter("kwargs", Parameter.VAR_KEYWORD, annotation=str),
@@ -769,7 +810,7 @@ def test_cached_function() -> None:
         ),
         (
             FunctionReturnTypeCheckingError(
-                keyword_arg_fn,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(keyword_arg_fn),  # mypy: ignore[arg-type]
                 InvalidReturnValue(float, "string"),
             ),
             snapshot(
@@ -778,7 +819,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionReturnTypeCheckingError(
-                invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    invalid_return_type_function_with_args  # mypy: ignore[arg-type]
+                ),
                 InvalidReturnValue(float, 2),
             ),
             snapshot(
@@ -787,7 +830,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionDefaultArgumentsTypeCheckingError(
-                incorrect_default_argument_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    incorrect_default_argument_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidDefaultArgument(
                         Parameter(
@@ -803,7 +848,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionDefaultArgumentsTypeCheckingError(
-                incorrect_default_arguments_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    incorrect_default_arguments_function  # mypy: ignore[arg-type]
+                ),
                 [
                     InvalidDefaultArgument(
                         Parameter(
@@ -822,7 +869,7 @@ def test_cached_function() -> None:
         ),
         (
             FunctionBindingError(
-                lambda x, y=3: None,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(lambda x, y=3: None),  # mypy: ignore[arg-type]
                 TypeError("<lambda>() got an unexpected keyword argument 'z'"),
             ),
             snapshot(
@@ -831,7 +878,7 @@ def test_cached_function() -> None:
         ),
         (
             FunctionBindingError(
-                lambda *xs: xs,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(lambda *xs: xs),  # mypy: ignore[arg-type]
                 TypeError("<lambda>() got an unexpected keyword argument 'z'"),
             ),
             snapshot(
@@ -840,7 +887,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionBindingError(
-                invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    invalid_return_type_function_with_args  # mypy: ignore[arg-type]
+                ),
                 TypeError(
                     "invalid_return_type_function_with_args() takes 0 positional arguments but 0 were given"
                 ),
@@ -851,7 +900,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionBindingError(
-                variadic_arg_function,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    variadic_arg_function  # mypy: ignore[arg-type]
+                ),
                 TypeError("variadic_arg_function() takes 0 positional arguments but 3 were given"),
             ),
             snapshot(
@@ -860,7 +911,9 @@ def test_cached_function() -> None:
         ),
         (
             FunctionReturnTypeCheckingError(
-                ClassWithManyVariants.raw_invalid_property_method,  # mypy: ignore[arg-type]
+                FunctionWithSignature.from_function(
+                    ClassWithManyVariants.raw_invalid_property_method  # mypy: ignore[arg-type]
+                ),
                 InvalidReturnValue(str, 0),
             ),
             snapshot(

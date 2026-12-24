@@ -12,6 +12,7 @@ from ..errors.function_checking import (
     FunctionBindingError,
     FunctionDefaultArgumentsTypeCheckingError,
     FunctionReturnTypeCheckingError,
+    FunctionWithSignature,
     InvalidArgument,
     InvalidDefaultArgument,
     InvalidReturnValue,
@@ -155,8 +156,8 @@ class Signature:
         ]
         if invalid_arguments:
             raise FunctionDefaultArgumentsTypeCheckingError(
-                self.python_function, invalid_arguments
-            )  # mypy: ignore[arg-type]
+                self.function_with_signature, invalid_arguments
+            )
 
     def validate_arguments(self, args: tuple[object, ...], kwargs: Mapping[str, object]) -> None:
         function_binding = self.bind(args, kwargs)
@@ -167,15 +168,15 @@ class Signature:
         ]
         if invalid_arguments:
             raise FunctionArgumentsTypeCheckingError(
-                self.python_function, invalid_arguments
-            )  # mypy: ignore[arg-type]
+                self.function_with_signature, invalid_arguments
+            )
 
     def bind(self, args: tuple[object, ...], kwargs: Mapping[str, object]) -> FunctionBinding:
         try:
             binding = self.python_signature.bind(*args, **kwargs)
             binding.apply_defaults()
         except TypeError as e:
-            raise FunctionBindingError(self.python_function, e) from e  # mypy: ignore[arg-type]
+            raise FunctionBindingError(self.function_with_signature, e) from e
 
         return FunctionBinding.from_binding(binding, self.parameters)
 
@@ -183,5 +184,12 @@ class Signature:
         invalid_return_value = self.return_annotation.invalid_return_value(ret)
         if invalid_return_value is not None:
             raise FunctionReturnTypeCheckingError(
-                self.python_function, invalid_return_value
-            )  # mypy: ignore[arg-type]
+                self.function_with_signature, invalid_return_value
+            )
+
+    @property
+    def function_with_signature(self) -> FunctionWithSignature:
+        return FunctionWithSignature(
+            self.python_function,  # mypy: ignore[arg-type]
+            self.python_signature,
+        )

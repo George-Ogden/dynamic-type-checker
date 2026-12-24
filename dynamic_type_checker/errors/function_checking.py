@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 import inspect
-from inspect import Parameter, Signature
 import types
+from typing import Self
 
 import attrs
 
@@ -10,12 +10,22 @@ from .base import DynamicTypeCheckingError
 
 
 @attrs.frozen(repr=True, slots=True)
+class FunctionWithSignature:
+    function: types.FunctionType
+    signature: inspect.Signature
+
+    @classmethod
+    def from_function(cls, function: types.FunctionType, /) -> Self:
+        return cls(function, inspect.signature(function))
+
+
+@attrs.frozen(repr=True, slots=True)
 class InvalidArgument:
-    parameter: Parameter
+    parameter: inspect.Parameter
     argument: object
 
     def __str__(self) -> str:
-        if self.parameter.kind is Parameter.VAR_KEYWORD:
+        if self.parameter.kind is inspect.Parameter.VAR_KEYWORD:
             assert isinstance(self.argument, dict)
             formatted_argument = (
                 f"({str.join(', ', (f'{k}={format_value(v)}' for k, v in self.argument.items()))})"
@@ -27,11 +37,11 @@ class InvalidArgument:
 
 @attrs.frozen(repr=True, slots=True)
 class InvalidDefaultArgument:
-    parameter: Parameter
+    parameter: inspect.Parameter
     default_value: object
 
     def __str__(self) -> str:
-        return f"Parameter {quote(self.parameter.replace(default=Parameter.empty))} has default {quote_value(self.default_value)}"
+        return f"Parameter {quote(self.parameter.replace(default=inspect._empty))} has default {quote_value(self.default_value)}"
 
 
 @attrs.frozen(repr=True, slots=True)
@@ -44,16 +54,19 @@ class InvalidReturnValue:
 
 
 class FunctionTypeCheckingError(DynamicTypeCheckingError):
-    def __init__(self, function: types.FunctionType, *, extra_msg: str = "") -> None:
-        self.function = function
+    def __init__(
+        self, function_with_signature: FunctionWithSignature, /, *, extra_msg: str = ""
+    ) -> None:
+        self.function = function_with_signature.function
+        self.signature = function_with_signature.signature
 
     @property
-    def signature(self) -> Signature:
-        return inspect.signature(self.function)
+    def function_name(self) -> str:
+        return self.function.__name__
 
     @property
     def signature_info(self) -> str:
-        return f"Signature is `{self.function.__name__}{self.signature}`"
+        return f"Signature is `{self.function_name}{self.signature}`"
 
     def error_components(self) -> tuple[str, ...]:
         return (self.signature_info,)
@@ -68,13 +81,13 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
 
 
 class FunctionBindingError(FunctionTypeCheckingError):
-    def __init__(self, function: types.FunctionType, type_error: TypeError) -> None:
+    def __init__(self, function: FunctionWithSignature, type_error: TypeError) -> None:
         super().__init__(function)
         self.extra_error = type_error
 
     def error_components(self) -> tuple[str, ...]:
         return (
-            f"Error binding arguments to {self.function.__name__!r}",
+            f"Error binding arguments to {self.function_name!r}",
             str(self.extra_error),
             self.signature_info,
         )
@@ -86,14 +99,16 @@ class FunctionBindingError(FunctionTypeCheckingError):
 
 
 class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingError):
-    def __init__(self, function: types.FunctionType, arguments: Iterable[InvalidArgument]) -> None:
+    def __init__(
+        self, function: FunctionWithSignature, arguments: Iterable[InvalidArgument]
+    ) -> None:
         super().__init__(function)
         self.arguments = tuple(arguments)
         assert len(self.arguments) > 0
 
     def error_components(self) -> tuple[str, ...]:
         return (
-            f"Error while type checking arguments to {self.function.__name__!r}",
+            f"Error while type checking arguments to {self.function_name!r}",
             *(f"- {argument}" for argument in self.arguments),
             self.signature_info,
         )
@@ -106,7 +121,7 @@ class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingError):
 
 class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingError):
     def __init__(
-        self, function: types.FunctionType, arguments: Iterable[InvalidDefaultArgument]
+        self, function: FunctionWithSignature, arguments: Iterable[InvalidDefaultArgument]
     ) -> None:
         super().__init__(function)
         self.default_arguments = tuple(arguments)
@@ -114,7 +129,7 @@ class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingError):
 
     def error_components(self) -> tuple[str, ...]:
         return (
-            f"Error while type checking default arguments of {self.function.__name__!r}",
+            f"Error while type checking default arguments of {self.function_name!r}",
             *(f"- {default_argument}" for default_argument in self.default_arguments),
             self.signature_info,
         )
@@ -126,13 +141,13 @@ class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingError):
 
 
 class FunctionReturnTypeCheckingError(FunctionTypeCheckingError):
-    def __init__(self, function: types.FunctionType, ret: InvalidReturnValue) -> None:
+    def __init__(self, function: FunctionWithSignature, ret: InvalidReturnValue) -> None:
         super().__init__(function)
         self.ret = ret
 
     def error_components(self) -> tuple[str, ...]:
         return (
-            f"Error while type checking return value from {self.function.__name__!r}",
+            f"Error while type checking return value from {self.function_name!r}",
             f"- {self.ret}",
             self.signature_info,
         )
