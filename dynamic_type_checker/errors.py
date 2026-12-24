@@ -1,9 +1,10 @@
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass
 import inspect
 from inspect import Parameter, Signature
 import types
 from typing import TypeAliasType
+
+import attrs
 
 from .utils import TypeAnnotation, format_type
 
@@ -67,7 +68,7 @@ class CyclicTypeError(MalformedTypeError):
         return f"{str.join(', ', map(str, first_types))} and {last_type}"
 
 
-@dataclass(frozen=True, repr=True, slots=True)
+@attrs.frozen(repr=True, slots=True)
 class InvalidArgument:
     parameter: Parameter
     argument: object
@@ -83,7 +84,7 @@ class InvalidArgument:
         return f"Parameter `{self.parameter}` received `{formatted_argument}`"
 
 
-@dataclass(frozen=True, repr=True, slots=True)
+@attrs.frozen(repr=True, slots=True)
 class InvalidDefaultArgument:
     parameter: Parameter
     default_value: object
@@ -92,7 +93,7 @@ class InvalidDefaultArgument:
         return f"Parameter `{self.parameter.replace(default=Parameter.empty)}` has default `{self.default_value!r}`"
 
 
-@dataclass(frozen=True, repr=True, slots=True)
+@attrs.frozen(repr=True, slots=True)
 class InvalidReturnValue:
     annotation: TypeAnnotation
     return_value: object
