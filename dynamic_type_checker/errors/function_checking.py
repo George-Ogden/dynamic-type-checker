@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable, Iterator
+import contextlib
 import inspect
 import types
 from typing import TYPE_CHECKING, Self
 
 import attrs
+from attrs import field
 
 from ..utils import TypeAnnotation, format_value, quote, quote_value
 from .base import DynamicTypeCheckingError
@@ -54,6 +56,20 @@ class InvalidArgument:
 
 
 @attrs.frozen(repr=True, slots=True)
+class InvalidArguments:
+    arguments: tuple[InvalidArgument, ...] = field(converter=tuple)
+
+    def __attrs_post_init__(self) -> None:
+        assert len(self) > 0
+
+    def __iter__(self) -> Iterator[InvalidArgument]:
+        return iter(self.arguments)
+
+    def __len__(self) -> int:
+        return len(self.arguments)
+
+
+@attrs.frozen(repr=True, slots=True)
 class InvalidDefaultArgument:
     parameter: Parameter
 
@@ -76,6 +92,20 @@ class InvalidDefaultArgument:
 
 
 @attrs.frozen(repr=True, slots=True)
+class InvalidDefaultArguments:
+    arguments: tuple[InvalidDefaultArgument, ...] = field(converter=tuple)
+
+    def __attrs_post_init__(self) -> None:
+        assert len(self) > 0
+
+    def __iter__(self) -> Iterator[InvalidDefaultArgument]:
+        return iter(self.arguments)
+
+    def __len__(self) -> int:
+        return len(self.arguments)
+
+
+@attrs.frozen(repr=True, slots=True)
 class InvalidReturnValue:
     annotation: ReturnAnnotation
     return_value: object
@@ -91,12 +121,37 @@ class InvalidReturnValue:
 
 
 class FunctionTypeCheckingError(DynamicTypeCheckingError):
-    def __init__(self, signature: Signature, /, *, extra_msg: str = "") -> None:
+    def __init__(
+        self,
+        f: types.FunctionType,
+        /,
+        signature: Signature,
+        auxiliary_error: FunctionTypeCheckingAuxiliaryError | None = None,
+    ) -> None:
+        self.function = f
         self.signature = signature
+        self.error = auxiliary_error
 
-    @property
-    def function(self) -> types.FunctionType:
-        return self.signature.python_function  # mypy: ignore[return-value]
+    @classmethod
+    @contextlib.contextmanager
+    def wrap_auxiliary_error(
+        cls, f: types.FunctionType, /, signature: Signature
+    ) -> Generator[None]:
+        try:
+            yield
+        except FunctionTypeCheckingAuxiliaryError as e:
+            raise cls(f, signature, e) from e
+
+    @classmethod
+    def _from_function(
+        cls,
+        f: types.FunctionType,
+        /,
+        auxiliary_error: FunctionTypeCheckingAuxiliaryError | None = None,
+    ) -> Self:
+        from ..wrapped_types.signature import Signature
+
+        return cls(f, Signature.from_function(f), auxiliary_error)
 
     @property
     def function_name(self) -> str:
@@ -107,86 +162,79 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
         return f"Signature is `{self.function_name}{self.signature}`"
 
     def error_components(self) -> tuple[str, ...]:
-        return (self.signature_info,)
+        extra_components = (
+            () if self.error is None else self.error.error_components(self.function_name)
+        )
+        return (*extra_components, self.signature_info)
 
     def __str__(self) -> str:
         return str.join("\n", self.error_components())
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionTypeCheckingError):
-            return self.function == other.function
+            return self.function == other.function and self.error == other.error
         return NotImplemented
 
 
-class FunctionBindingError(FunctionTypeCheckingError):
-    def __init__(self, function: Signature, type_error: TypeError) -> None:
-        super().__init__(function)
+class FunctionTypeCheckingAuxiliaryError(DynamicTypeCheckingError):
+    def error_components(self, function_name: str) -> tuple[str, ...]:
+        return ()
+
+
+class FunctionBindingError(FunctionTypeCheckingAuxiliaryError):
+    def __init__(self, type_error: TypeError) -> None:
         self.extra_error = type_error
 
-    def error_components(self) -> tuple[str, ...]:
-        return (
-            f"Error binding arguments to {self.function_name!r}",
-            str(self.extra_error),
-            self.signature_info,
-        )
+    def error_components(self, function_name: str) -> tuple[str, ...]:
+        return (f"Error binding arguments to {function_name!r}", str(self.extra_error))
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionBindingError):
-            return super().__eq__(other) and self.extra_error == other.extra_error
+            return self.extra_error == other.extra_error
         return NotImplemented
 
 
-class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingError):
-    def __init__(self, function: Signature, arguments: Iterable[InvalidArgument]) -> None:
-        super().__init__(function)
-        self.arguments = tuple(arguments)
-        assert len(self.arguments) > 0
+class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingAuxiliaryError):
+    def __init__(self, arguments: InvalidArguments) -> None:
+        self.arguments = arguments
 
-    def error_components(self) -> tuple[str, ...]:
+    def error_components(self, function_name: str) -> tuple[str, ...]:
         return (
-            f"Error while type checking arguments to {self.function_name!r}",
+            f"Error while type checking arguments to {function_name!r}",
             *(f"- {argument}" for argument in self.arguments),
-            self.signature_info,
         )
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionArgumentsTypeCheckingError):
-            return super().__eq__(other) and self.arguments == other.arguments
+            return self.arguments == other.arguments
         return NotImplemented
 
 
-class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingError):
-    def __init__(self, function: Signature, arguments: Iterable[InvalidDefaultArgument]) -> None:
-        super().__init__(function)
+class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingAuxiliaryError):
+    def __init__(self, arguments: Iterable[InvalidDefaultArgument]) -> None:
         self.default_arguments = tuple(arguments)
         assert len(self.default_arguments) > 0
 
-    def error_components(self) -> tuple[str, ...]:
+    def error_components(self, function_name: str) -> tuple[str, ...]:
         return (
-            f"Error while type checking default arguments of {self.function_name!r}",
+            f"Error while type checking default arguments of {function_name!r}",
             *(f"- {default_argument}" for default_argument in self.default_arguments),
-            self.signature_info,
         )
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionDefaultArgumentsTypeCheckingError):
-            return super().__eq__(other) and self.default_arguments == other.default_arguments
+            return self.default_arguments == other.default_arguments
         return NotImplemented
 
 
-class FunctionReturnTypeCheckingError(FunctionTypeCheckingError):
-    def __init__(self, function: Signature, ret: InvalidReturnValue) -> None:
-        super().__init__(function)
+class FunctionReturnTypeCheckingError(FunctionTypeCheckingAuxiliaryError):
+    def __init__(self, ret: InvalidReturnValue) -> None:
         self.ret = ret
 
-    def error_components(self) -> tuple[str, ...]:
-        return (
-            f"Error while type checking return value from {self.function_name!r}",
-            f"- {self.ret}",
-            self.signature_info,
-        )
+    def error_components(self, function_name: str) -> tuple[str, ...]:
+        return (f"Error while type checking return value from {function_name!r}", f"- {self.ret}")
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionReturnTypeCheckingError):
-            return super().__eq__(other) and self.ret == other.ret
+            return self.ret == other.ret
         return NotImplemented
