@@ -4,6 +4,7 @@ import inspect
 from typing import Any, Protocol, overload
 import warnings
 
+from .errors import FunctionTypeCheckingError
 from .utils import _Missing, quote_value
 from .warnings import DisabledTypeCheckingWarning
 from .wrapped_types.signature import Signature
@@ -68,16 +69,26 @@ def _type_check[**P, R](
     signature = Signature.from_function(
         f, ignore_parameters=not _validate_arguments, ignore_return=not _validate_return
     )
-    if _validate_arguments:
-        signature.validate_default_arguments()
+
+    with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+        if _validate_arguments:
+            signature.validate_default_arguments()
 
     @functools.wraps(f)
     def validate_function(*args: P.args, **kwargs: P.kwargs) -> R:
+        with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+            binding = signature.bind(args, kwargs)
+
         if _validate_arguments:
-            signature.validate_arguments(args, kwargs)
+            with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+                binding.validate_arguments()
+
         return_value = f(*args, **kwargs)
+
         if _validate_return:
-            signature.validate_return_value(return_value)
+            with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+                binding.validate_return_value(return_value)
+
         return return_value
 
     return validate_function
