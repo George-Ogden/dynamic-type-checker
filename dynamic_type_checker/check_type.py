@@ -9,12 +9,17 @@ from .errors import UnknownTypeError
 from .utils import TypeAnnotation, is_in
 from .validate_type import validate_type
 
+
+def check_type(typ: TypeAnnotation, obj: object, /) -> bool:
+    validate_type(typ)
+    return _check_type(typ, obj)
+
+
 type SubChecker = typing.Callable[[TypeAnnotation, object], bool | None]
 _type_sub_checkers: list[SubChecker] = []
 
 
-def check_type(typ: TypeAnnotation, obj: object, /) -> bool:
-    validate_type(typ)
+def _check_type(typ: TypeAnnotation, obj: object, /) -> bool:
     for sub_checker in _type_sub_checkers:
         if (type_check_result := sub_checker(typ, obj)) is not None:
             return type_check_result
@@ -71,13 +76,13 @@ def check_type_type(typ: object, obj: object, /) -> bool | None:
 @register_sub_checker
 def check_union_type(typ: object, obj: object, /) -> bool | None:
     if is_in(typing.get_origin(typ), (typing.Union, types.UnionType)):
-        return any(check_type(arg, obj) for arg in typing.get_args(typ))
+        return any(_check_type(arg, obj) for arg in typing.get_args(typ))
 
 
 @register_sub_checker
 def check_type_alias(typ: object, obj: object, /) -> bool | None:
     if isinstance(typ, typing.TypeAliasType):
-        return check_type(typ.__value__, obj)
+        return _check_type(typ.__value__, obj)
 
 
 def check_unknown_type(typ: TypeAnnotation, obj: object, /) -> bool:
