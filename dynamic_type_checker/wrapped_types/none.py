@@ -1,6 +1,7 @@
 from typing import Self
 
 import attrs
+from attrs import field
 
 from ..utils import TypeAnnotation
 from .wrapped import WrappedType
@@ -8,7 +9,7 @@ from .wrapped import WrappedType
 
 @attrs.frozen(slots=True, repr=True, str=False)
 class NoneType(WrappedType):
-    python_type: None
+    python_type: None = field(default=None)
 
     def check(self, obj: object) -> bool:
         return obj is None

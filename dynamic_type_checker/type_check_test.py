@@ -8,6 +8,7 @@ from inline_snapshot import snapshot
 import pytest as pt
 from utils.test_utils import check_for_errors
 
+from .errors import UnknownTypeError
 from .errors.function_checking import (
     FunctionArgumentsTypeCheckingError,
     FunctionBindingError,
@@ -33,6 +34,8 @@ from .test_utils import (
     positional_only_arg_fn,
     replace_id,
     type_error_function,
+    unknown_argument_type_function,
+    unknown_return_type_function,
     untyped_arguments_function,
     untyped_return_function,
     variadic_arg_function,
@@ -496,6 +499,16 @@ def test_type_check_function(
             dict(validate_arguments=False),
             7,
         ),
+        # Unknown types
+        (unknown_return_type_function, ((), {}), dict(validate_return=True), UnknownTypeError),
+        (unknown_return_type_function, ((), {}), dict(validate_return=False), ""),
+        (
+            unknown_argument_type_function,
+            (("yes",), {}),
+            dict(validate_arguments=True),
+            UnknownTypeError,
+        ),
+        (unknown_argument_type_function, (("yes",), {}), dict(validate_arguments=False), ""),
     ],
 )
 @pt.mark.filterwarnings("ignore::dynamic_type_checker.warnings.DisabledTypeCheckingWarning")

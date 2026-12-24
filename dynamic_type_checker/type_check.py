@@ -65,7 +65,9 @@ def _type_check[**P, R](
             stacklevel=3,
         )
         return f
-    signature = Signature.from_function(f)
+    signature = Signature.from_function(
+        f, ignore_parameters=not _validate_arguments, ignore_return=not _validate_return
+    )
     if _validate_arguments:
         signature.validate_default_arguments()
 

@@ -2,6 +2,7 @@ import typing
 from typing import Never, Self
 
 import attrs
+from attrs import field
 from typing_extensions import TypeForm
 
 from ..utils import TypeAnnotation, is_in
@@ -10,7 +11,7 @@ from .wrapped import WrappedType
 
 @attrs.frozen(slots=True, repr=True, str=False)
 class NeverType(WrappedType):
-    python_type: TypeForm[Never]
+    python_type: TypeForm[Never] = field(default=typing.Never)  # mypy: ignore[assignment]
 
     def check(self, obj: object) -> bool:
         return False

@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 import inspect
 import types
 from typing import Any, Literal, Self
@@ -31,7 +31,7 @@ type ParameterKind = Literal[  # mypy: ignore[valid-type]
 
 @attrs.frozen(slots=True)
 class EmptyAnnotation(WrappedType):
-    python_type: type[inspect._empty]
+    python_type: type[inspect._empty] = field(default=inspect._empty)
 
     def check(self, obj: object) -> bool:
         return True
@@ -50,6 +50,18 @@ class Parameter:
     typ: WrappedType
     kind: ParameterKind = field(kw_only=True)
     default: Any = field(kw_only=True, default=inspect._empty)
+
+    @classmethod
+    def empty_parameters(cls) -> Iterable[Self]:
+        python_parameters = (
+            inspect.Parameter("args", inspect.Parameter.VAR_POSITIONAL),
+            inspect.Parameter("kwargs", inspect.Parameter.VAR_KEYWORD),
+        )
+        return (cls.from_parameter(parameter) for parameter in python_parameters)
+
+    @classmethod
+    def from_parameters(cls, parameters: Iterable[inspect.Parameter]) -> Iterator[Self]:
+        return map(cls.from_parameter, parameters)
 
     @classmethod
     def from_parameter(cls, parameter: inspect.Parameter) -> Self:
@@ -88,6 +100,10 @@ class Parameter:
 @attrs.frozen(slots=True)
 class ReturnAnnotation:
     typ: WrappedType
+
+    @classmethod
+    def empty_annotation(cls) -> Self:
+        return cls(EmptyAnnotation())
 
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self:
@@ -136,17 +152,29 @@ class Signature:
     return_annotation: ReturnAnnotation
 
     @classmethod
-    def from_function(cls, f: types.FunctionType, /) -> Self:
+    def from_function(
+        cls,
+        f: types.FunctionType,
+        /,
+        *,
+        ignore_parameters: bool = False,
+        ignore_return: bool = False,
+    ) -> Self:
         signature = inspect.signature(f)
-        return cls(
-            f,
-            signature,
-            {
-                name: Parameter.from_parameter(parameter)
-                for name, parameter in signature.parameters.items()
-            },  # mypy: ignore[arg-type]
-            ReturnAnnotation.from_annotation(signature.return_annotation),
+        parameters = {
+            parameter.name: parameter
+            for parameter in (
+                Parameter.empty_parameters()
+                if ignore_parameters
+                else Parameter.from_parameters(signature.parameters.values())
+            )
+        }
+        return_annotation = (
+            ReturnAnnotation.empty_annotation()
+            if ignore_return
+            else ReturnAnnotation.from_annotation(signature.return_annotation)
         )
+        return cls(f, signature, parameters, return_annotation)  # mypy: ignore[arg-type]
 
     def validate_default_arguments(self) -> None:
         invalid_arguments = [

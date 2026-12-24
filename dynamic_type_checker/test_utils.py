@@ -3,7 +3,7 @@
 # ty: ignore[invalid-type-form,cyclic-type-alias-definition]
 import enum
 import re
-from typing import Any, Literal, NoReturn, TypeAlias, TypeAliasType, overload
+from typing import Any, Literal, LiteralString, NoReturn, TypeAlias, TypeAliasType, overload
 
 
 class EmptyClass: ...
@@ -128,6 +128,14 @@ def overloaded_function(x: Literal[False], y: bool) -> Literal[True]: ...
 
 def overloaded_function(x: bool, y: bool) -> bool:
     return y
+
+
+def unknown_return_type_function() -> LiteralString:
+    return ""
+
+
+def unknown_argument_type_function(_: LiteralString, /) -> str:
+    return ""
 
 
 class CallableClass:
