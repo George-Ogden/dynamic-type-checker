@@ -6,8 +6,6 @@ import types
 from typing import Any, Protocol, overload
 import warnings
 
-from typing_extensions import sentinel
-
 from .check_type import check_type
 from .errors import (
     FunctionArgumentsTypeCheckingError,
@@ -18,10 +16,8 @@ from .errors import (
     InvalidDefaultArgument,
     InvalidReturnValue,
 )
-from .utils import TypeAnnotation
+from .utils import TypeAnnotation, _Missing
 from .warnings import DisabledTypeCheckingWarning
-
-_Missing = sentinel("_Missing")
 
 
 class _TypeCheckProtocol(Protocol):
