@@ -3,8 +3,8 @@ from typing import Annotated, Any, Literal
 from inline_snapshot import snapshot
 import pytest as pt
 
-from .errors import MalformedTypeError, UnknownTypeError
-from .strict_cast import StrictCastError, strict_cast
+from .errors import MalformedTypeError, StrictCastError, UnknownTypeError
+from .strict_cast import strict_cast
 from .test_utils import InvalidLiteral
 
 

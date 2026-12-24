@@ -3,17 +3,7 @@ from typing import Any, overload
 from typing_extensions import TypeForm
 
 from .check_type import check_type
-from .errors import DynamicTypeCheckingError
-from .utils import format_type
-
-
-class StrictCastError(DynamicTypeCheckingError):
-    def __init__(self, typ: TypeForm, obj: object) -> None:
-        self.typ = typ
-        self.obj = obj
-
-    def __str__(self) -> str:
-        return f"`{self.obj}` is not an instance of `{format_type(self.typ)}`."
+from .errors import StrictCastError
 
 
 @overload
