@@ -7,7 +7,7 @@ from typing import Any, Protocol, overload
 import warnings
 
 from .check_type import check_type
-from .errors import (
+from .errors.function_checking import (
     FunctionArgumentsTypeCheckingError,
     FunctionBindingError,
     FunctionDefaultArgumentsTypeCheckingError,

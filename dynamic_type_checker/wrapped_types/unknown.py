@@ -3,7 +3,7 @@ from typing import Self
 import attrs
 
 from ..config import CONFIG
-from ..errors import UnknownTypeError
+from ..errors.unknown import UnknownTypeError
 from ..utils import TypeAnnotation
 from .wrapped import WrappedType
 

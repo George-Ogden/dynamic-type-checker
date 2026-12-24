@@ -8,7 +8,7 @@ from inline_snapshot import snapshot
 import pytest as pt
 from utils.test_utils import check_for_errors
 
-from .errors import (
+from .errors.function_checking import (
     FunctionArgumentsTypeCheckingError,
     FunctionBindingError,
     FunctionDefaultArgumentsTypeCheckingError,

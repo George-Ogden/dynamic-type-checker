@@ -8,7 +8,7 @@ from debug import pprint
 from inline_snapshot import snapshot
 import pytest as pt
 
-from .errors import CyclicTypeError, MalformedTypeError
+from .errors.malformed_type import CyclicTypeError, MalformedTypeError
 from .test_utils import (
     BigMutuallyRecursiveTypeAlias3,
     InvalidLiteral,

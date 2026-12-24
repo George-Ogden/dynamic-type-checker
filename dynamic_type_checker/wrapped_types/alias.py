@@ -3,7 +3,8 @@ from typing import Self
 
 import attrs
 
-from ..errors import CyclicTypeError, MalformedTypeError
+from ..errors import MalformedTypeError
+from ..errors.malformed_type import CyclicTypeError
 from ..type_alias_graph import TypeAliasGraph
 from ..utils import TypeAnnotation
 from .wrapped import WrappedType
