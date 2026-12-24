@@ -5,7 +5,7 @@ from typing import Self
 from attr import field
 import attrs
 
-from ..errors import MalformedTypeError
+from ..errors.malformed_type import MissingTypeArgumentsError
 from ..utils import TypeAnnotation, is_in
 from .wrapped import WrappedType
 
@@ -20,7 +20,7 @@ class UnionType(WrappedType):
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
         if is_in(annotation, (typing.Union, types.UnionType)):
-            raise MalformedTypeError(annotation)
+            raise MissingTypeArgumentsError(annotation)
         if is_in(typing.get_origin(annotation), (typing.Union, types.UnionType)):
             return cls(
                 annotation,

@@ -5,7 +5,7 @@ import types
 
 import attrs
 
-from ..utils import TypeAnnotation, format_type
+from ..utils import TypeAnnotation, format_value, quote, quote_type, quote_value
 from .base import DynamicTypeCheckingError
 
 
@@ -18,11 +18,11 @@ class InvalidArgument:
         if self.parameter.kind is Parameter.VAR_KEYWORD:
             assert isinstance(self.argument, dict)
             formatted_argument = (
-                f"({str.join(', ', (f'{k}={v!r}' for k, v in self.argument.items()))})"
+                f"({str.join(', ', (f'{k}={format_value(v)}' for k, v in self.argument.items()))})"
             )
         else:
-            formatted_argument = repr(self.argument)
-        return f"Parameter `{self.parameter}` received `{formatted_argument}`"
+            formatted_argument = format_value(self.argument)
+        return f"Parameter {quote(self.parameter)} received {quote(formatted_argument)}"
 
 
 @attrs.frozen(repr=True, slots=True)
@@ -31,7 +31,7 @@ class InvalidDefaultArgument:
     default_value: object
 
     def __str__(self) -> str:
-        return f"Parameter `{self.parameter.replace(default=Parameter.empty)}` has default `{self.default_value!r}`"
+        return f"Parameter {quote(self.parameter.replace(default=Parameter.empty))} has default {quote_value(self.default_value)}"
 
 
 @attrs.frozen(repr=True, slots=True)
@@ -40,7 +40,7 @@ class InvalidReturnValue:
     return_value: object
 
     def __str__(self) -> str:
-        return f"Return expected `{format_type(self.annotation)}`, received `{self.return_value!r}`"
+        return f"Return expected {quote_type(self.annotation)}, received {quote_value(self.return_value)}"
 
 
 class FunctionTypeCheckingError(DynamicTypeCheckingError):

@@ -5,6 +5,8 @@ from typing import ClassVar, Self
 
 import attrs
 
+from ..errors import MalformedTypeError
+from ..errors.malformed_type import NestedMalformedTypeError
 from ..utils import TypeAnnotation, format_type
 
 
@@ -27,10 +29,15 @@ class WrappedType(abc.ABC):
 
     @classmethod
     def validate(cls, annotation: TypeAnnotation) -> WrappedType:
-        for wrapped_type_cls in cls._wrapped_types:
-            wrapped_type = wrapped_type_cls.from_annotation(annotation)
-            if wrapped_type is not None:
-                return wrapped_type
+        try:
+            for wrapped_type_cls in cls._wrapped_types:
+                wrapped_type = wrapped_type_cls.from_annotation(annotation)
+                if wrapped_type is not None:
+                    return wrapped_type
+        except NestedMalformedTypeError as e:
+            raise NestedMalformedTypeError(annotation, e.error) from None
+        except MalformedTypeError as e:
+            raise NestedMalformedTypeError(annotation, e) from None
         raise AssertionError("Unreachable")
 
 

@@ -8,7 +8,7 @@ from typing import Self
 import attrs
 from attrs import field
 
-from ..errors import MalformedTypeError
+from ..errors.malformed_type import InvalidLiteralValueError, MissingTypeArgumentsError
 from ..utils import TypeAnnotation
 from .wrapped import WrappedType
 
@@ -40,10 +40,7 @@ class LiteralValue[T: LiteralValueBound]:
             return cls.from_annotations(typing.get_args(annotation))
         if isinstance(annotation, LiteralValueBound.__value__):
             return (cls(annotation),)
-        raise MalformedTypeError(
-            annotation,
-            extra_msg=f"{typing.Literal} types may only contain primitive values, enum values, nested literals or aliases to literal types.",
-        )
+        raise InvalidLiteralValueError(annotation)
 
 
 @attrs.frozen(slots=True, repr=True, str=False)
@@ -56,7 +53,12 @@ class LiteralType(WrappedType):
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
         if annotation is typing.Literal:
-            raise MalformedTypeError(annotation)
+            raise MissingTypeArgumentsError(annotation)
         if typing.get_origin(annotation) is typing.Literal:
-            return cls(annotation, LiteralValue.from_annotations(typing.get_args(annotation)))
+            return cls(
+                annotation,
+                LiteralValue.from_annotations(
+                    typing.get_args(annotation)
+                ),  # mypy: ignore[arg-type]
+            )
         return None

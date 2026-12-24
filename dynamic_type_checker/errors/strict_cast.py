@@ -1,4 +1,4 @@
-from ..utils import TypeAnnotation, format_type
+from ..utils import TypeAnnotation, quote_type, quote_value
 from .base import DynamicTypeCheckingError
 
 
@@ -8,4 +8,4 @@ class StrictCastError(DynamicTypeCheckingError):
         self.obj = obj
 
     def __str__(self) -> str:
-        return f"`{self.obj}` is not an instance of `{format_type(self.typ)}`."
+        return f"{quote_value(self.obj)} is not an instance of {quote_type(self.typ)}."

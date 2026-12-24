@@ -48,7 +48,7 @@ def test_strict_cast_unsupported_type() -> None:
 @pt.mark.parametrize(
     "typ, obj, error_msg",
     [
-        (float, "str", snapshot("`str` is not an instance of `float`.")),
+        (float, "str", snapshot("`'str'` is not an instance of `float`.")),
         (bool, 10, snapshot("`10` is not an instance of `bool`.")),
         (list, (), snapshot("`()` is not an instance of `list`.")),
         (tuple, [], snapshot("`[]` is not an instance of `tuple`.")),

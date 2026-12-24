@@ -16,7 +16,7 @@ from .errors.function_checking import (
     InvalidDefaultArgument,
     InvalidReturnValue,
 )
-from .utils import TypeAnnotation, _Missing
+from .utils import TypeAnnotation, _Missing, quote_value
 from .warnings import DisabledTypeCheckingWarning
 
 
@@ -67,7 +67,7 @@ def _type_check[**P, R](
 ) -> Callable[P, R]:
     if not inspect.isfunction(f):
         raise NotImplementedError(
-            f"Currently, only functions are supported by `type_check`, got `{f!r}`."
+            f"Currently, only functions are supported by `type_check`, got {quote_value(f)}."
         )
     if not _validate_arguments and not _validate_return:
         warnings.warn(
