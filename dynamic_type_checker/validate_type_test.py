@@ -8,7 +8,13 @@ from debug import pprint
 from inline_snapshot import snapshot
 import pytest as pt
 
-from .errors import CyclicTypeError, MalformedTypeError
+from .errors.malformed_type import (
+    CyclicTypeError,
+    InvalidLiteralValueError,
+    MalformedTypeError,
+    MissingTypeArgumentsError,
+    NestedMalformedTypeError,
+)
 from .test_utils import (
     BigMutuallyRecursiveTypeAlias3,
     InvalidLiteral,
@@ -19,6 +25,7 @@ from .test_utils import (
     RecursiveUnionType,
     ZeroOrOneUnion,
     a_function,
+    replace_id,
 )
 from .validate_type import validate_type
 
@@ -28,124 +35,127 @@ from .validate_type import validate_type
     [
         (
             typing.Literal,
-            MalformedTypeError,
-            snapshot("typing.Literal is not a valid type. typing.Literal requires type arguments."),
+            MissingTypeArgumentsError,
+            snapshot("`Literal` is not a valid type. `Literal` requires type arguments."),
         ),
         (
             typing.Literal[int],
-            MalformedTypeError,
+            InvalidLiteralValueError,
             snapshot(
-                "typing.Literal[int] is not a valid type. typing.Literal types may only contain primitive values, enum values, nested literals or aliases to literal types."
+                "`Literal[int]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `<class 'int'>`.)"
             ),
         ),
         (
             typing.Literal[a_function],
-            MalformedTypeError,
+            InvalidLiteralValueError,
             snapshot(
-                "typing.Literal[a_function] is not a valid type. typing.Literal types may only contain primitive values, enum values, nested literals or aliases to literal types."
+                "`Literal[a_function]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `<function a_function at [ID]>`.)"
             ),
         ),
         (
             typing.Union,
-            MalformedTypeError,
-            snapshot("typing.Union is not a valid type. typing.Union requires type arguments."),
+            MissingTypeArgumentsError,
+            snapshot("`Union` is not a valid type. `Union` requires type arguments."),
         ),
         (
             typing.Union[bool, typing.Literal[int]],
-            MalformedTypeError,
+            InvalidLiteralValueError,
             snapshot(
-                "typing.Union[bool, typing.Literal[int]] is not a valid type. typing.Literal types may only contain primitive values, enum values, nested literals or aliases to literal types."
+                "`Union[bool, Literal[int]]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `<class 'int'>`.)"
             ),
         ),
         (
             bool | typing.Literal[float],
-            MalformedTypeError,
+            InvalidLiteralValueError,
             snapshot(
-                "typing.Union[bool, typing.Literal[float]] is not a valid type. typing.Literal types may only contain primitive values, enum values, nested literals or aliases to literal types."
+                "`Union[bool, Literal[float]]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `<class 'float'>`.)"
             ),
         ),
         (
             typing.TypeAliasType("BrokenTypeAlias", typing.Literal[float]),
-            MalformedTypeError,
+            InvalidLiteralValueError,
             snapshot(
-                "BrokenTypeAlias is not a valid type. typing.Literal types may only contain primitive values, enum values, nested literals or aliases to literal types."
+                "`BrokenTypeAlias` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `<class 'float'>`.)"
             ),
         ),
         (
             typing.TypeAliasType("BrokenTypeAlias", typing.Literal[float]) | None,
-            MalformedTypeError,
+            InvalidLiteralValueError,
             snapshot(
-                "BrokenTypeAlias | None is not a valid type. typing.Literal types may only contain primitive values, enum values, nested literals or aliases to literal types."
+                "`BrokenTypeAlias | None` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `<class 'float'>`.)"
             ),
         ),
         (
             typing.TypeAliasType("BrokenTypeAlias", typing.Literal) | None,
-            MalformedTypeError,
+            MissingTypeArgumentsError,
             snapshot(
-                "BrokenTypeAlias | None is not a valid type. typing.Literal requires type arguments."
+                "`BrokenTypeAlias | None` is not a valid type. `Literal` requires type arguments."
             ),
         ),
         (
             Literal[InvalidLiteral],
-            MalformedTypeError,
+            InvalidLiteralValueError,
             snapshot(
-                "typing.Literal[InvalidLiteral] is not a valid type. typing.Literal types may only contain primitive values, enum values, nested literals or aliases to literal types."
+                "`Literal[InvalidLiteral]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `typing.Literal`.)"
             ),
         ),
         (
             Literal[TypeAliasType("TypeAliasToClass", OneFieldClass)],
-            MalformedTypeError,
+            InvalidLiteralValueError,
             snapshot(
-                "typing.Literal[TypeAliasToClass] is not a valid type. typing.Literal types may only contain primitive values, enum values, nested literals or aliases to literal types."
+                "`Literal[TypeAliasToClass]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `<class 'dynamic_type_checker.test_utils.OneFieldClass'>`.)"
             ),
         ),
         (
             typing.Literal[ZeroOrOneUnion],
-            MalformedTypeError,
+            InvalidLiteralValueError,
             snapshot(
-                "typing.Literal[ZeroOrOneUnion] is not a valid type. typing.Literal types may only contain primitive values, enum values, nested literals or aliases to literal types."
+                "`Literal[ZeroOrOneUnion]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `Zero | One`.)"
             ),
         ),
         (
             RecursiveTypeAlias,
             CyclicTypeError,
             snapshot(
-                "RecursiveTypeAlias is not a valid type. The type alias RecursiveTypeAlias is defined in terms of itself."
+                "`RecursiveTypeAlias` is not a valid type. The type alias `RecursiveTypeAlias` is defined in terms of itself."
             ),
         ),
         (
             MutuallyRecursiveTypeAlias1,
             CyclicTypeError,
             snapshot(
-                "MutuallyRecursiveTypeAlias1 is not a valid type. The types MutuallyRecursiveTypeAlias1 and MutuallyRecursiveTypeAlias2 are defined in terms of each other."
+                "`MutuallyRecursiveTypeAlias1` is not a valid type. The types `MutuallyRecursiveTypeAlias1` and `MutuallyRecursiveTypeAlias2` are defined in terms of each other."
             ),
         ),
         (
             BigMutuallyRecursiveTypeAlias3 | None,
             CyclicTypeError,
             snapshot(
-                "BigMutuallyRecursiveTypeAlias3 | None is not a valid type. The types BigMutuallyRecursiveTypeAlias3, BigMutuallyRecursiveTypeAlias1 and BigMutuallyRecursiveTypeAlias2 are defined in terms of each other."
+                "`BigMutuallyRecursiveTypeAlias3 | None` is not a valid type. The types `BigMutuallyRecursiveTypeAlias3`, `BigMutuallyRecursiveTypeAlias1` and `BigMutuallyRecursiveTypeAlias2` are defined in terms of each other."
             ),
         ),
         (
             RecursiveUnionType,
             CyclicTypeError,
             snapshot(
-                "RecursiveUnionType is not a valid type. The type alias RecursiveUnionType is defined in terms of itself."
+                "`RecursiveUnionType` is not a valid type. The type alias `RecursiveUnionType` is defined in terms of itself."
             ),
         ),
         (
             RecursiveLiteralType,
             CyclicTypeError,
             snapshot(
-                "RecursiveLiteralType is not a valid type. The type alias RecursiveLiteralType is defined in terms of itself."
+                "`RecursiveLiteralType` is not a valid type. The type alias `RecursiveLiteralType` is defined in terms of itself."
             ),
         ),
     ],
 )
 def test_validate_type(typ: Any, error_cls: type[Exception], error_msg: str) -> None:
     pprint(typ, prefix="typ = ", file=sys.stderr)
-    with pt.raises(error_cls) as e:
+    with pt.raises(MalformedTypeError) as e:
         validate_type(typ)
-    assert str(e.value) == error_msg
-    assert type(e.value) is error_cls
+    assert replace_id(str(e.value)) == error_msg
+    if isinstance(e.value, NestedMalformedTypeError):
+        assert type(e.value.error) is error_cls
+    else:
+        assert type(e.value) is error_cls
