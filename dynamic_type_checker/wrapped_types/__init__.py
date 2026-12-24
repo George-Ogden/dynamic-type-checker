@@ -5,6 +5,7 @@ from .any import AnyType
 from .literal import LiteralType
 from .never import NeverType
 from .none import NoneType
+from .signature import EmptyAnnotation
 from .type import TypeType
 from .union import UnionType
 from .unknown import UnknownType
@@ -14,6 +15,7 @@ register_wrapped_type(TypeAliasType)
 register_wrapped_type(UnionType)
 register_wrapped_type(LiteralType)
 register_wrapped_type(AnyType)
+register_wrapped_type(EmptyAnnotation)
 register_wrapped_type(NoneType)
 register_wrapped_type(NeverType)
 register_wrapped_type(TypeType)
