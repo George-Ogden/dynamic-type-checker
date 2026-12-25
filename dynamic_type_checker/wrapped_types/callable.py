@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 import abc
 from collections.abc import Mapping
 import inspect
+import types
 from typing import Self
 
 import attrs
@@ -32,3 +35,21 @@ class CallableType(WrappedType, abc.ABC):
     @abc.abstractmethod
     def bind(self, args: tuple[object, ...], kwargs: Mapping[str, object]) -> FunctionBinding:
         raise NotImplementedError()
+
+    @classmethod
+    def from_function(
+        cls,
+        f: types.FunctionType,
+        /,
+        *,
+        ignore_parameters: bool = False,
+        ignore_return: bool = False,
+    ) -> CallableType:
+        from .overload import OverloadedFunctionType
+
+        overloaded_type = OverloadedFunctionType.from_function(
+            f, ignore_parameters=ignore_parameters, ignore_return=ignore_return
+        )
+        if not overloaded_type.overloaded_signatures:
+            return overloaded_type.implementation_signature
+        return overloaded_type

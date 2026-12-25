@@ -7,7 +7,7 @@ import warnings
 from .errors import FunctionTypeCheckingError
 from .utils import _Missing, quote_value
 from .warnings import DisabledTypeCheckingWarning
-from .wrapped_types.signature import Signature
+from .wrapped_types.callable import CallableType
 
 
 class _TypeCheckProtocol(Protocol):
@@ -66,7 +66,7 @@ def _type_check[**P, R](
             stacklevel=3,
         )
         return f
-    signature = Signature.from_function(
+    signature = CallableType.from_function(
         f, ignore_parameters=not _validate_arguments, ignore_return=not _validate_return
     )
 
