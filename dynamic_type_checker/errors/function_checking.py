@@ -13,17 +13,9 @@ from ..utils import TypeAnnotation, format_value, quote, quote_value
 from .base import DynamicTypeCheckingError
 
 if TYPE_CHECKING:
-    from ..wrapped_types.signature import Parameter, ParameterBinding, ReturnAnnotation, Signature
-
-
-@attrs.frozen(repr=True, slots=True)
-class FunctionWithSignature:
-    function: types.FunctionType
-    signature: inspect.Signature
-
-    @classmethod
-    def from_function(cls, function: types.FunctionType, /) -> Self:
-        return cls(function, inspect.signature(function))
+    from ..wrapped_types.binding import ParameterBinding
+    from ..wrapped_types.callable import CallableType
+    from ..wrapped_types.function_annotations import Parameter, ReturnAnnotation
 
 
 @attrs.frozen(repr=True, slots=True)
@@ -32,7 +24,8 @@ class InvalidArgument:
 
     @classmethod
     def _from_parameter(cls, parameter: inspect.Parameter, argument: object) -> Self:
-        from ..wrapped_types.signature import Parameter, ParameterBinding
+        from ..wrapped_types.binding import ParameterBinding
+        from ..wrapped_types.function_annotations import Parameter
 
         return cls(ParameterBinding(Parameter.from_parameter(parameter), argument))
 
@@ -125,22 +118,20 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
         self,
         f: types.FunctionType,
         /,
-        signature: Signature,
+        typ: CallableType,
         auxiliary_error: FunctionTypeCheckingAuxiliaryError | None = None,
     ) -> None:
         self.function = f
-        self.signature = signature
+        self.typ = typ
         self.error = auxiliary_error
 
     @classmethod
     @contextlib.contextmanager
-    def wrap_auxiliary_error(
-        cls, f: types.FunctionType, /, signature: Signature
-    ) -> Generator[None]:
+    def wrap_auxiliary_error(cls, f: types.FunctionType, /, typ: CallableType) -> Generator[None]:
         try:
             yield
         except FunctionTypeCheckingAuxiliaryError as e:
-            raise cls(f, signature, e) from e
+            raise cls(f, typ, e) from e
 
     @classmethod
     def _from_function(
@@ -159,7 +150,7 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
 
     @property
     def signature_info(self) -> str:
-        return f"Signature is `{self.function_name}{self.signature}`"
+        return f"Signature is `{self.function_name}{self.typ}`"
 
     def error_components(self) -> tuple[str, ...]:
         extra_components = (
