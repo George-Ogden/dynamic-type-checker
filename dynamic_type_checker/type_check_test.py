@@ -901,7 +901,7 @@ def test_cached_function() -> None:
                 ),
             ),
             snapshot(
-                "Error binding arguments to '<lambda>'↩ <lambda>() got an unexpected keyword argument 'z'↩ Signature is `<lambda>(x, y=3)`"
+                "Error binding arguments to '<lambda>'↩ \"<lambda>() got an unexpected keyword argument 'z'\"↩ Signature is `<lambda>(x, y=3)`"
             ),
         ),
         (
@@ -912,7 +912,7 @@ def test_cached_function() -> None:
                 ),
             ),
             snapshot(
-                "Error binding arguments to '<lambda>'↩ <lambda>() got an unexpected keyword argument 'z'↩ Signature is `<lambda>(*xs)`"
+                "Error binding arguments to '<lambda>'↩ \"<lambda>() got an unexpected keyword argument 'z'\"↩ Signature is `<lambda>(*xs)`"
             ),
         ),
         (
@@ -925,7 +925,7 @@ def test_cached_function() -> None:
                 ),
             ),
             snapshot(
-                "Error binding arguments to 'invalid_return_type_function_with_args'↩ invalid_return_type_function_with_args() takes 0 positional arguments but 0 were given↩ Signature is `invalid_return_type_function_with_args(x: int) -> bool`"
+                "Error binding arguments to 'invalid_return_type_function_with_args'↩ \"invalid_return_type_function_with_args() takes 0 positional arguments but 0 were given\"↩ Signature is `invalid_return_type_function_with_args(x: int) -> bool`"
             ),
         ),
         (
@@ -938,7 +938,7 @@ def test_cached_function() -> None:
                 ),
             ),
             snapshot(
-                "Error binding arguments to 'variadic_arg_function'↩ variadic_arg_function() takes 0 positional arguments but 3 were given↩ Signature is `variadic_arg_function(*args: bool) -> tuple`"
+                "Error binding arguments to 'variadic_arg_function'↩ \"variadic_arg_function() takes 0 positional arguments but 3 were given\"↩ Signature is `variadic_arg_function(*args: bool) -> tuple`"
             ),
         ),
         (
@@ -948,6 +948,15 @@ def test_cached_function() -> None:
             ),
             snapshot(
                 "Error while type checking return value from 'raw_invalid_property_method'↩ - Return expected `str`, received `0`↩ Signature is `raw_invalid_property_method(self) -> str`"
+            ),
+        ),
+        (
+            FunctionTypeCheckingError._from_function(
+                overloaded_function,  # mypy: ignore[arg-type]
+                FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(str, 0)),
+            ),
+            snapshot(
+                "Error while type checking return value from 'overloaded_function'↩ - Return expected `str`, received `0`↩ Signature is `overloaded_function(x: bool, y: bool) -> bool`"
             ),
         ),
     ],

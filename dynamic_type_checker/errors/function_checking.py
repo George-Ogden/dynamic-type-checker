@@ -140,9 +140,9 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
         /,
         auxiliary_error: FunctionTypeCheckingAuxiliaryError | None = None,
     ) -> Self:
-        from ..wrapped_types.signature import Signature
+        from ..wrapped_types.callable import CallableType
 
-        return cls(f, Signature.from_function(f), auxiliary_error)
+        return cls(f, CallableType.from_function(f), auxiliary_error)
 
     @property
     def function_name(self) -> str:
@@ -150,7 +150,7 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
 
     @property
     def signature_info(self) -> str:
-        return f"Signature is `{self.function_name}{self.typ}`"
+        return f"Signature is `{self.function_name}{self.typ.python_signature}`"
 
     def error_components(self) -> tuple[str, ...]:
         extra_components = (
@@ -177,7 +177,7 @@ class FunctionBindingError(FunctionTypeCheckingAuxiliaryError):
         self.extra_error = type_error
 
     def error_components(self, function_name: str) -> tuple[str, ...]:
-        return (f"Error binding arguments to {function_name!r}", str(self.extra_error))
+        return (f"Error binding arguments to {function_name!r}", f'"{self.extra_error}"')
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionBindingError):
