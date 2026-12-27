@@ -11,7 +11,7 @@ from .wrapped import WrappedType
 @attrs.frozen(slots=True, repr=True, str=False)
 class UnknownType(WrappedType):
     def check(self, obj: object) -> bool:
-        match CONFIG.unknown_type_behaviour:
+        match CONFIG.unknown_type_behavior:
             case "allow":
                 return True
             case "disallow":
@@ -21,6 +21,6 @@ class UnknownType(WrappedType):
 
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self:
-        if CONFIG.unknown_type_behaviour == "raise":
+        if CONFIG.unknown_type_behavior == "raise":
             raise UnknownTypeError(annotation)
         return cls(annotation)
