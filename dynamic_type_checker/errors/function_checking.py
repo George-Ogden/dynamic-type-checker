@@ -332,9 +332,9 @@ class OverloadDefaultArgumentsTypeCheckingError(
         )
 
 
-class NoMatchingOverloadsError(OverloadTypeCheckingAuxiliaryError):
+class NoMatchingOverloadError(OverloadTypeCheckingAuxiliaryError):
     def __init__(self, arguments: FunctionArguments, /) -> None:
         self.arguments = arguments
 
     def error_components(self, function_name: str) -> tuple[str, ...]:
-        return (f"No overloads matched `{function_name}{self.arguments}`",)
+        return (f"No overload matched `{function_name}{self.arguments}`",)

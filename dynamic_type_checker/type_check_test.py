@@ -23,7 +23,7 @@ from .errors.function_checking import (
     InvalidDefaultArgument,
     InvalidDefaultArguments,
     InvalidReturnValue,
-    NoMatchingOverloadsError,
+    NoMatchingOverloadError,
     OverloadDefaultArgumentsTypeCheckingError,
     OverloadReturnTypeCheckingError,
     OverloadTypeCheckingAuxiliaryError,
@@ -538,7 +538,7 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             ((1, 2, 3), {}),
             OverloadTypeCheckingError._from_function(
                 widening_overloaded_function,  # mypy: ignore[arg-type]
-                NoMatchingOverloadsError(
+                NoMatchingOverloadError(
                     FunctionArguments(
                         (1, 2, 3),  # mypy: ignore[arg-type]
                         frozendict(),
@@ -551,7 +551,7 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             ((1, 2, 3, 4), {}),
             OverloadTypeCheckingError._from_function(
                 widening_overloaded_function,  # mypy: ignore[arg-type]
-                NoMatchingOverloadsError(
+                NoMatchingOverloadError(
                     FunctionArguments(
                         (1, 2, 3, 4),  # mypy: ignore[arg-type]
                         frozendict(),
@@ -903,7 +903,7 @@ class_with_many_variants = ClassWithManyVariants()
             ((2.5,), {}),
             OverloadReturnTypeCheckingError,
         ),
-        (ClassWithManyVariants().overloaded_class_method, ((1, 2), {}), NoMatchingOverloadsError),
+        (ClassWithManyVariants().overloaded_class_method, ((1, 2), {}), NoMatchingOverloadError),
     ],
 )
 def test_type_check_function_already_wrapped(
@@ -1317,7 +1317,7 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
         (
             OverloadTypeCheckingError._from_function(
                 widening_overloaded_function,  # mypy: ignore[arg-type]
-                NoMatchingOverloadsError(
+                NoMatchingOverloadError(
                     FunctionArguments(
                         (2.0,),  # mypy: ignore[arg-type]
                         frozendict(),
@@ -1325,13 +1325,13 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                 ),
             ),
             snapshot(
-                "No overloads matched `widening_overloaded_function(2.0)`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
+                "No overload matched `widening_overloaded_function(2.0)`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
             ),
         ),
         (
             OverloadTypeCheckingError._from_function(
                 widening_overloaded_function,  # mypy: ignore[arg-type]
-                NoMatchingOverloadsError(
+                NoMatchingOverloadError(
                     FunctionArguments(
                         (),
                         frozendict(x="1", y=None),  # mypy: ignore[arg-type]
@@ -1339,13 +1339,13 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                 ),
             ),
             snapshot(
-                "No overloads matched `widening_overloaded_function(x='1', y=None)`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
+                "No overload matched `widening_overloaded_function(x='1', y=None)`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
             ),
         ),
         (
             OverloadTypeCheckingError._from_function(
                 widening_overloaded_function,  # mypy: ignore[arg-type]
-                NoMatchingOverloadsError(
+                NoMatchingOverloadError(
                     FunctionArguments(
                         (1, "2"),  # mypy: ignore[arg-type]
                         frozendict(z="12"),  # mypy: ignore[arg-type]
@@ -1353,20 +1353,20 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                 ),
             ),
             snapshot(
-                "No overloads matched `widening_overloaded_function(1, '2', z='12')`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
+                "No overload matched `widening_overloaded_function(1, '2', z='12')`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
             ),
         ),
         (
             OverloadTypeCheckingError._from_function(
                 overloaded_function_with_incorrect_default_argument,  # mypy: ignore[arg-type]
-                NoMatchingOverloadsError(
+                NoMatchingOverloadError(
                     FunctionArguments(
                         (1, "2")  # mypy: ignore[arg-type]
                     )
                 ),
             ),
             snapshot(
-                "No overloads matched `overloaded_function_with_incorrect_default_argument(1, '2')`↩ The overloads are↩ 1. `overloaded_function_with_incorrect_default_argument(x: bool, y: Literal[False] = 0.0) -> float`↩ 2. `overloaded_function_with_incorrect_default_argument(x: bool, y: bool = False) -> Any`↩ 3. `overloaded_function_with_incorrect_default_argument(x: bool, y: Literal[False] = 0.0) -> float`"
+                "No overload matched `overloaded_function_with_incorrect_default_argument(1, '2')`↩ The overloads are↩ 1. `overloaded_function_with_incorrect_default_argument(x: bool, y: Literal[False] = 0.0) -> float`↩ 2. `overloaded_function_with_incorrect_default_argument(x: bool, y: bool = False) -> Any`↩ 3. `overloaded_function_with_incorrect_default_argument(x: bool, y: Literal[False] = 0.0) -> float`"
             ),
         ),
         (

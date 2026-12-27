@@ -11,7 +11,7 @@ from ..errors.function_checking import (
     FunctionReturnTypeCheckingError,
     InvalidArgument,
     InvalidArguments,
-    NoMatchingOverloadsError,
+    NoMatchingOverloadError,
     OverloadReturnTypeCheckingError,
 )
 from ..utils import FunctionArguments
@@ -109,7 +109,7 @@ class OverloadedFunctionBinding(CallableBinding):
     def validate_arguments(self) -> None:
         self.implementation_binding.validate_arguments()
         if self.overload_binding is None:
-            raise NoMatchingOverloadsError(self.raw_arguments)
+            raise NoMatchingOverloadError(self.raw_arguments)
 
     def validate_return_value(self, return_value: object) -> None:
         self.implementation_binding.validate_return_value(return_value)
