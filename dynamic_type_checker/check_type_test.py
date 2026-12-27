@@ -10,7 +10,7 @@ import pytest as pt
 from typing_extensions import TypeForm
 
 from .check_type import check_type
-from .config import CONFIG, UnknownTypeBehaviour
+from .config import CONFIG, UnknownTypeBehavior
 from .errors import UnknownTypeError
 from .test_utils import (
     AClassAlias,
@@ -199,7 +199,7 @@ def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:
 
 
 @pt.mark.parametrize(
-    "typ, behaviour, obj, succeeds",
+    "typ, behavior, obj, succeeds",
     [
         (typing.LiteralString, "raise", "", UnknownTypeError),
         (typing.LiteralString, "allow", "", True),
@@ -212,13 +212,13 @@ def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:
         ),
     ],
 )
-def test_unknown_type_behaviours(
+def test_unknown_type_behaviors(
     typ: TypeAnnotation,
-    behaviour: UnknownTypeBehaviour,
+    behavior: UnknownTypeBehavior,
     obj: object,
     succeeds: bool | type[Exception],
 ) -> None:
-    with mock.patch.object(CONFIG, "unknown_type_behaviour", behaviour):
+    with mock.patch.object(CONFIG, "unknown_type_behavior", behavior):
         if isinstance(succeeds, bool):
             assert check_type(typ, obj) == succeeds
         else:

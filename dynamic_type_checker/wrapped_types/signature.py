@@ -1,160 +1,26 @@
-from collections.abc import Iterable, Iterator, Mapping
 import inspect
 import types
-from typing import Any, Literal, Self
+from typing import Self
 
 from attr import field
 import attrs
 from frozendict import frozendict
 
 from ..errors.function_checking import (
-    FunctionArgumentsTypeCheckingError,
     FunctionBindingError,
     FunctionDefaultArgumentsTypeCheckingError,
-    FunctionReturnTypeCheckingError,
-    InvalidArgument,
-    InvalidDefaultArgument,
-    InvalidReturnValue,
+    InvalidDefaultArguments,
 )
-from ..utils import TypeAnnotation
-from .wrapped import WrappedType
-
-type ParameterKind = Literal[  # mypy: ignore[valid-type]
-    inspect.Parameter.POSITIONAL_ONLY,
-    inspect.Parameter.POSITIONAL_OR_KEYWORD,
-    inspect.Parameter.KEYWORD_ONLY,
-    inspect.Parameter.VAR_POSITIONAL,
-    inspect.Parameter.VAR_KEYWORD,
-]
+from ..utils import FunctionArguments
+from .binding import FunctionBinding, ParameterBindings
+from .callable import CallableType
+from .function_annotations import Parameter, ReturnAnnotation
 
 
 @attrs.frozen(slots=True, repr=True, str=False)
-class EmptyAnnotation(WrappedType):
-    python_type: type[inspect._empty] = field(default=inspect._empty)
-
-    def check(self, obj: object) -> bool:
-        return True
-
-    @classmethod
-    def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
-        if annotation is inspect._empty:
-            return cls(annotation)
-        return None
-
-
-@attrs.frozen(slots=True, repr=True, str=False)
-class Parameter:
-    python_parameter: inspect.Parameter
-    name: str
-    typ: WrappedType
-    kind: ParameterKind = field(kw_only=True)
-    default: Any = field(kw_only=True, default=inspect._empty)
-
-    def __str__(self) -> str:
-        return str(self.python_parameter)
-
-    @classmethod
-    def empty_parameters(cls) -> Iterable[Self]:
-        python_parameters = (
-            inspect.Parameter("args", inspect.Parameter.VAR_POSITIONAL),
-            inspect.Parameter("kwargs", inspect.Parameter.VAR_KEYWORD),
-        )
-        return (cls.from_parameter(parameter) for parameter in python_parameters)
-
-    @classmethod
-    def from_parameters(cls, parameters: Iterable[inspect.Parameter]) -> Iterator[Self]:
-        return map(cls.from_parameter, parameters)
-
-    @classmethod
-    def from_parameter(cls, parameter: inspect.Parameter) -> Self:
-        return cls(
-            parameter,
-            name=parameter.name,
-            typ=WrappedType.validate(parameter.annotation),
-            kind=parameter.kind,
-            default=parameter.default,
-        )
-
-    def invalid_default_argument(self) -> InvalidDefaultArgument | None:
-        if self.check(self.default):
-            return None
-        return InvalidDefaultArgument(self)
-
-    def check(self, argument: object) -> bool:
-        if argument is inspect._empty:
-            return True
-        match self.kind:
-            case inspect.Parameter.VAR_POSITIONAL:
-                assert isinstance(argument, tuple)
-                return all(self.typ.check(arg) for arg in argument)
-            case inspect.Parameter.VAR_KEYWORD:
-                assert isinstance(argument, dict)
-                return all(self.typ.check(arg) for arg in argument.values())
-            case _:
-                return self.typ.check(argument)
-
-
-@attrs.frozen(slots=True, repr=True, str=False)
-class ReturnAnnotation:
-    typ: WrappedType
-
-    def __str__(self) -> str:
-        return str(self.typ)
-
-    @classmethod
-    def empty_annotation(cls) -> Self:
-        return cls(EmptyAnnotation())
-
-    @classmethod
-    def from_annotation(cls, annotation: TypeAnnotation) -> Self:
-        return cls(WrappedType.validate(annotation))
-
-    def invalid_return_value(self, ret: object) -> InvalidReturnValue | None:
-        if self.typ.check(ret):
-            return None
-        return InvalidReturnValue(self, ret)
-
-
-@attrs.frozen(slots=True)
-class ParameterBinding:
-    parameter: Parameter
-    argument: object
-
-    def invalid_argument(self) -> InvalidArgument | None:
-        if self.parameter.check(self.argument):
-            return None
-        return InvalidArgument(self)
-
-
-@attrs.frozen(slots=True)
-class FunctionBinding:
-    bindings: tuple[ParameterBinding, ...] = field(converter=tuple)
-
-    @classmethod
-    def from_binding(
-        cls, binding: inspect.BoundArguments, parameters: Mapping[str, Parameter]
-    ) -> Self:
-        return cls(
-            ParameterBinding(parameter, binding.arguments[name])  # mypy: ignore[misc]
-            for name, parameter in parameters.items()
-        )
-
-    def __len__(self) -> int:
-        return len(self.bindings)
-
-    def __iter__(self) -> Iterator[ParameterBinding]:
-        return iter(self.bindings)
-
-
-@attrs.frozen(slots=True, repr=True, str=False)
-class Signature:
-    python_function: types.FunctionType
-    python_signature: inspect.Signature
+class Signature(CallableType):
     parameters: frozendict[str, Parameter] = field(converter=frozendict)
     return_annotation: ReturnAnnotation
-
-    def __str__(self) -> str:
-        return str(self.python_signature)
 
     @classmethod
     def from_function(
@@ -165,21 +31,45 @@ class Signature:
         ignore_parameters: bool = False,
         ignore_return: bool = False,
     ) -> Self:
-        signature = inspect.signature(f)
+        assert isinstance(f, types.FunctionType)
+        return cls.from_signature(
+            signature=inspect.signature(f),
+            ignore_parameters=ignore_parameters,
+            ignore_return=ignore_return,
+        )
+
+    @classmethod
+    def from_signature(
+        cls,
+        /,
+        signature: inspect.Signature,
+        *,
+        ignore_parameters: bool = False,
+        ignore_return: bool = False,
+    ) -> Self:
+        if ignore_parameters:
+            signature = signature.replace(
+                parameters=(
+                    inspect.Parameter("args", inspect.Parameter.VAR_POSITIONAL),
+                    inspect.Parameter("kwargs", inspect.Parameter.VAR_KEYWORD),
+                )
+            )
+        if ignore_return:
+            signature = signature.replace(return_annotation=inspect._empty)
+
         parameters = {
             parameter.name: parameter
-            for parameter in (
-                Parameter.empty_parameters()
-                if ignore_parameters
-                else Parameter.from_parameters(signature.parameters.values())
-            )
+            for parameter in Parameter.from_parameters(signature.parameters.values())
         }
-        return_annotation = (
-            ReturnAnnotation.empty_annotation()
-            if ignore_return
-            else ReturnAnnotation.from_annotation(signature.return_annotation)
-        )
-        return cls(f, signature, parameters, return_annotation)  # mypy: ignore[arg-type]
+        return_annotation = ReturnAnnotation.from_annotation(signature.return_annotation)
+        return cls(signature, parameters, return_annotation)  # mypy: ignore[arg-type]
+
+    def __str__(self) -> str:
+        return str(self.python_signature)
+
+    @property
+    def python_signature(self) -> inspect.Signature:
+        return self.python_type
 
     def validate_default_arguments(self) -> None:
         invalid_arguments = [
@@ -188,28 +78,18 @@ class Signature:
             if (default_argument := parameter.invalid_default_argument()) is not None
         ]
         if invalid_arguments:
-            raise FunctionDefaultArgumentsTypeCheckingError(self, invalid_arguments)
+            raise FunctionDefaultArgumentsTypeCheckingError(
+                InvalidDefaultArguments(invalid_arguments)  # mypy: ignore[arg-type]
+            )
 
-    def validate_arguments(self, args: tuple[object, ...], kwargs: Mapping[str, object]) -> None:
-        function_binding = self.bind(args, kwargs)
-        invalid_arguments = [
-            invalid_argument
-            for argument_binding in function_binding
-            if (invalid_argument := argument_binding.invalid_argument()) is not None
-        ]
-        if invalid_arguments:
-            raise FunctionArgumentsTypeCheckingError(self, invalid_arguments)
-
-    def bind(self, args: tuple[object, ...], kwargs: Mapping[str, object]) -> FunctionBinding:
+    def bind(self, arguments: FunctionArguments, /) -> FunctionBinding:
         try:
-            binding = self.python_signature.bind(*args, **kwargs)
+            binding = self.python_signature.bind(*arguments.args, **arguments.kwargs)
             binding.apply_defaults()
         except TypeError as e:
-            raise FunctionBindingError(self, e) from e
-
-        return FunctionBinding.from_binding(binding, self.parameters)
-
-    def validate_return_value(self, ret: object) -> None:
-        invalid_return_value = self.return_annotation.invalid_return_value(ret)
-        if invalid_return_value is not None:
-            raise FunctionReturnTypeCheckingError(self, invalid_return_value)
+            raise FunctionBindingError(arguments, e) from e
+        return FunctionBinding(
+            arguments,
+            ParameterBindings.from_binding(binding, self.parameters),
+            self.return_annotation,
+        )

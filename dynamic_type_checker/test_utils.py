@@ -119,15 +119,89 @@ def incorrect_default_arguments_function(  # mypy: ignore[no-untyped-def]
 
 
 @overload
-def overloaded_function(x: Literal[True], y: bool) -> Literal[False]: ...
+def binary_overloaded_function(x: Literal[True], y: bool) -> Literal[False]: ...
 
 
 @overload
-def overloaded_function(x: Literal[False], y: bool) -> Literal[True]: ...
+def binary_overloaded_function(x: Literal[False], y: bool) -> Literal[True]: ...
 
 
-def overloaded_function(x: bool, y: bool) -> bool:
+def binary_overloaded_function(x: bool, y: bool) -> bool:
     return y
+
+
+@overload
+def widening_overloaded_function() -> Literal[0]: ...
+
+
+@overload
+def widening_overloaded_function(x: Any) -> int: ...  # ty: ignore[inconsistent-overload-implementation]
+
+
+@overload
+def widening_overloaded_function(x: Any, y: Any) -> int: ...  # ty: ignore[inconsistent-overload-implementation]
+
+
+def widening_overloaded_function(*args: Any) -> int | float:
+    return sum(args, start=1)
+
+
+@overload
+def overloaded_function_with_incorrect_default_argument(
+    x: bool,
+    y: Literal[False] = 0.0,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+) -> float: ...
+
+
+@overload
+def overloaded_function_with_incorrect_default_argument(x: bool, y: bool = False) -> Any: ...
+
+
+@overload
+def overloaded_function_with_incorrect_default_argument(
+    x: bool,
+    y: Literal[False] = 0.0,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+) -> float: ...
+
+
+def overloaded_function_with_incorrect_default_argument(x: bool, y: bool = False) -> Any:
+    return y
+
+
+@overload
+def overloaded_function_with_multiple_incorrect_default_arguments(x: int = 7) -> int: ...
+
+
+@overload
+def overloaded_function_with_multiple_incorrect_default_arguments(
+    y: float = 7.5j,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+) -> float: ...
+
+
+@overload
+def overloaded_function_with_multiple_incorrect_default_arguments(
+    z: None = (),  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+) -> None: ...
+
+
+def overloaded_function_with_multiple_incorrect_default_arguments(
+    *args: Any, **kwargs: Any
+) -> float | None:
+    return [*args, *kwargs.values()][0]
+
+
+@overload
+def one_overload_function(x: int) -> int: ...  # ty: ignore[single-overload]
+def one_overload_function(x: int | float) -> int | float:
+    return x
+
+
+@overload
+def partially_typed_overloaded_function(x) -> Literal[0]: ...  # mypy: ignore[no-untyped-def]  # ruff: ignore[unannotated-parameter]
+@overload
+def partially_typed_overloaded_function(x: int, y: bool = False) -> Literal[1]: ...
+def partially_typed_overloaded_function(x: Any, y: bool = False) -> int:
+    return x
 
 
 def unknown_return_type_function() -> LiteralString:

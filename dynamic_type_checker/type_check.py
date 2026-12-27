@@ -1,12 +1,14 @@
 from collections.abc import Callable
 import functools
 import inspect
+import typing
 from typing import Any, Protocol, overload
 import warnings
 
-from .utils import _Missing, quote_value
+from .errors import FunctionTypeCheckingError
+from .utils import FunctionArguments, _Missing, quote_value
 from .warnings import DisabledTypeCheckingWarning
-from .wrapped_types.signature import Signature
+from .wrapped_types.callable import CallableType
 
 
 class _TypeCheckProtocol(Protocol):
@@ -58,26 +60,54 @@ def _type_check[**P, R](
         raise NotImplementedError(
             f"Currently, only functions are supported by `type_check`, got {quote_value(f)}."
         )
+    if f is typing._overload_dummy:  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
+        raise ValueError(
+            "Trying to type check an overload. Add `type_check` on the definition with the implementation and all overloads will be checked."
+        )
     if not _validate_arguments and not _validate_return:
-        warnings.warn(
-            f"Both `validate_arguments` and `validate_return` are set to `False`. `{f.__name__}` will not be type checked.",
-            DisabledTypeCheckingWarning,
-            stacklevel=3,
+        warn_disabled_type_checking(
+            f.__name__, "Both `validate_arguments` and `validate_return` are set to `False`."
         )
         return f
-    signature = Signature.from_function(
+    if getattr(f, "__no_type_check__", False) is True:
+        warn_disabled_type_checking(
+            f.__name__, "Trying to type check a function decorated with `@no_type_check`."
+        )
+        return f
+    signature = CallableType.from_function(
         f, ignore_parameters=not _validate_arguments, ignore_return=not _validate_return
     )
-    if _validate_arguments:
-        signature.validate_default_arguments()
+
+    with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+        if _validate_arguments:
+            signature.validate_default_arguments()
 
     @functools.wraps(f)
     def validate_function(*args: P.args, **kwargs: P.kwargs) -> R:
+        with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+            binding = signature.bind(
+                FunctionArguments(args, kwargs)  # mypy: ignore[arg-type]
+            )
+
         if _validate_arguments:
-            signature.validate_arguments(args, kwargs)
+            with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+                binding.validate_arguments()
+
         return_value = f(*args, **kwargs)
+
         if _validate_return:
-            signature.validate_return_value(return_value)
+            with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+                binding.validate_return_value(return_value)
+
         return return_value
 
     return validate_function
+
+
+def warn_disabled_type_checking(function_name: str, /, extra_msg: str) -> None:
+    assert extra_msg.endswith(".")
+    warnings.warn(
+        f"{extra_msg} `{function_name}` will not be type checked.",
+        DisabledTypeCheckingWarning,
+        stacklevel=4,
+    )

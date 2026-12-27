@@ -2,10 +2,10 @@
 
 from .alias import TypeAliasType
 from .any import AnyType
+from .function_annotations import EmptyAnnotation
 from .literal import LiteralType
 from .never import NeverType
 from .none import NoneType
-from .signature import EmptyAnnotation
 from .type import TypeType
 from .union import UnionType
 from .unknown import UnknownType
