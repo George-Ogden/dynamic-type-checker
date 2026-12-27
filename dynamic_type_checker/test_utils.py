@@ -190,6 +190,12 @@ def overloaded_function_with_multiple_incorrect_default_arguments(
     return [*args, *kwargs.values()][0]
 
 
+@overload
+def one_overload_function(x: int) -> int: ...  # ty: ignore[single-overload]
+def one_overload_function(x: int | float) -> int | float:
+    return x
+
+
 def unknown_return_type_function() -> LiteralString:
     return ""
 

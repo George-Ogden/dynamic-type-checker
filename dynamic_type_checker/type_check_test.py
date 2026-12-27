@@ -38,6 +38,7 @@ from .test_utils import (
     invalid_return_type_function_with_args,
     keyword_arg_fn,
     no_argument_function,
+    one_overload_function,
     overloaded_function_with_incorrect_default_argument,
     overloaded_function_with_multiple_incorrect_default_arguments,
     partially_typed_arguments_function,
@@ -594,6 +595,7 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                 2,
             ),
         ),
+        (one_overload_function, ((1.0,), {}), NoMatchingOverloadError),
     ],
 )
 def test_type_check_function(
@@ -1427,6 +1429,19 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
             ),
             snapshot(
                 "Error while type checking default arguments of 'overloaded_function_with_multiple_incorrect_default_arguments'↩ - Parameter `z: float` has default `7.5j`↩ This happens in overload 3↩ The overloads are↩ 1. `overloaded_function_with_multiple_incorrect_default_arguments(x: int = 7) -> int`↩ 2. `overloaded_function_with_multiple_incorrect_default_arguments(y: float = 7.5j) -> float`↩ 3. `overloaded_function_with_multiple_incorrect_default_arguments(z: None = ()) -> None`"
+            ),
+        ),
+        (
+            OverloadTypeCheckingError._from_function(
+                one_overload_function,  # mypy: ignore[arg-type]
+                NoMatchingOverloadError(
+                    FunctionArguments(
+                        (2.0,)  # mypy: ignore[arg-type]
+                    )
+                ),
+            ),
+            snapshot(
+                "No overload matched `one_overload_function(2.0)`↩ The overloads are↩ 1. `one_overload_function(x: int) -> int`"
             ),
         ),
     ],
