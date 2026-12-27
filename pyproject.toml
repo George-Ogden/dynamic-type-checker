@@ -6,6 +6,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "George Ogden" }]
 dependencies = [
   "attrs>=25.4,<27",
+  "frozendict>=2.4.0,<3",
   "typing-extensions>=4.16.0",
 ]
 dynamic = ["version"]

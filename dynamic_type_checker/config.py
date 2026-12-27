@@ -1,10 +1,11 @@
-from dataclasses import dataclass
 from typing import Final, Literal
+
+import attrs
 
 type UnknownTypeBehaviour = Literal["allow", "disallow", "raise"]
 
 
-@dataclass(kw_only=True, slots=True)
+@attrs.define(kw_only=True, slots=True)
 class TypeCheckingConfig:
     unknown_type_behaviour: UnknownTypeBehaviour = "raise"
 
