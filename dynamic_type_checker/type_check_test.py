@@ -42,6 +42,7 @@ from .test_utils import (
     overloaded_function_with_incorrect_default_argument,
     overloaded_function_with_multiple_incorrect_default_arguments,
     partially_typed_arguments_function,
+    partially_typed_overloaded_function,
     positional_keyword_arg_fn,
     positional_only_arg_fn,
     replace_id,
@@ -642,6 +643,19 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             ),
         ),
         (one_overload_function, ((1.0,), {}), NoMatchingOverloadError),
+        (partially_typed_overloaded_function, ((0,), {}), 0),
+        (partially_typed_overloaded_function, ((1, False), {}), 1),
+        (partially_typed_overloaded_function, ((1, True), {}), 1),
+        (
+            partially_typed_overloaded_function,
+            ((1,), {}),
+            OverloadReturnTypeCheckingError(InvalidReturnValue._from_annotation(Literal[0], 1), 1),
+        ),
+        (
+            partially_typed_overloaded_function,
+            ((0, False), {}),
+            OverloadReturnTypeCheckingError(InvalidReturnValue._from_annotation(Literal[1], 0), 2),
+        ),
     ],
 )
 def test_type_check_function(

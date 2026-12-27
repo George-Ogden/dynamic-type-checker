@@ -196,6 +196,14 @@ def one_overload_function(x: int | float) -> int | float:
     return x
 
 
+@overload
+def partially_typed_overloaded_function(x) -> Literal[0]: ...  # mypy: ignore[no-untyped-def]  # ruff: ignore[unannotated-parameter]
+@overload
+def partially_typed_overloaded_function(x: int, y: bool = False) -> Literal[1]: ...
+def partially_typed_overloaded_function(x: Any, y: bool = False) -> int:
+    return x
+
+
 def unknown_return_type_function() -> LiteralString:
     return ""
 
