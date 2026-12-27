@@ -146,6 +146,50 @@ def widening_overloaded_function(*args: Any) -> int | float:
     return sum(args, start=1)
 
 
+@overload
+def overloaded_function_with_incorrect_default_argument(
+    x: bool,
+    y: Literal[False] = 0.0,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+) -> float: ...
+
+
+@overload
+def overloaded_function_with_incorrect_default_argument(x: bool, y: bool = False) -> Any: ...
+
+
+@overload
+def overloaded_function_with_incorrect_default_argument(
+    x: bool,
+    y: Literal[False] = 0.0,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+) -> float: ...
+
+
+def overloaded_function_with_incorrect_default_argument(x: bool, y: bool = False) -> Any:
+    return y
+
+
+@overload
+def overloaded_function_with_multiple_incorrect_default_arguments(x: int = 7) -> int: ...
+
+
+@overload
+def overloaded_function_with_multiple_incorrect_default_arguments(
+    y: float = 7.5j,  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+) -> float: ...
+
+
+@overload
+def overloaded_function_with_multiple_incorrect_default_arguments(
+    z: None = (),  # mypy: ignore[assignment]  # ty: ignore[invalid-parameter-default]
+) -> None: ...
+
+
+def overloaded_function_with_multiple_incorrect_default_arguments(
+    *args: Any, **kwargs: Any
+) -> float | None:
+    return [*args, *kwargs.values()][0]
+
+
 def unknown_return_type_function() -> LiteralString:
     return ""
 

@@ -163,7 +163,7 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
         return str.join("\n", self.error_components())
 
     def __eq__(self, other: object) -> bool:
-        if isinstance(other, FunctionTypeCheckingError):
+        if isinstance(other, type(self)):
             return self.function == other.function and (
                 self.error == other.error
                 or (type(self.error) is type(other.error) and str(self.error) == str(other.error))
@@ -192,7 +192,7 @@ class FunctionBindingError(FunctionTypeCheckingAuxiliaryError):
         )
 
     def __eq__(self, other: object) -> bool:
-        if isinstance(other, FunctionBindingError):
+        if isinstance(other, type(self)):
             return self.extra_error == other.extra_error
         return NotImplemented
 
@@ -208,13 +208,13 @@ class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingAuxiliaryError):
         )
 
     def __eq__(self, other: object) -> bool:
-        if isinstance(other, FunctionArgumentsTypeCheckingError):
+        if isinstance(other, type(self)):
             return self.arguments == other.arguments
         return NotImplemented
 
 
 class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingAuxiliaryError):
-    def __init__(self, arguments: Iterable[InvalidDefaultArgument]) -> None:
+    def __init__(self, arguments: Iterable[InvalidDefaultArgument], /) -> None:
         self.default_arguments = tuple(arguments)
         assert len(self.default_arguments) > 0
 
@@ -225,7 +225,7 @@ class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingAuxiliaryErr
         )
 
     def __eq__(self, other: object) -> bool:
-        if isinstance(other, FunctionDefaultArgumentsTypeCheckingError):
+        if isinstance(other, type(self)):
             return self.default_arguments == other.default_arguments
         return NotImplemented
 
@@ -241,7 +241,7 @@ class FunctionReturnTypeCheckingError(FunctionTypeCheckingAuxiliaryError):
         )
 
     def __eq__(self, other: object) -> bool:
-        if isinstance(other, FunctionReturnTypeCheckingError):
+        if isinstance(other, type(self)):
             return self.return_value == other.return_value
         return NotImplemented
 
@@ -287,10 +287,48 @@ class OverloadReturnTypeCheckingError(
     ) -> Self:
         return cls(e.return_value, overload_binding_display_index)
 
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, type(self)):
+            return (
+                super().__eq__(other)
+                and self.overload_binding_display_index == other.overload_binding_display_index
+            )
+        return NotImplemented
+
     def error_components(self, function_name: str) -> tuple[str, ...]:
         return (
             *super().error_components(function_name),
             f"Arguments matched overload {self.overload_binding_display_index}",
+        )
+
+
+class OverloadDefaultArgumentsTypeCheckingError(
+    FunctionDefaultArgumentsTypeCheckingError, OverloadTypeCheckingAuxiliaryError
+):
+    def __init__(
+        self, arguments: Iterable[InvalidDefaultArgument], /, overload_binding_display_index: int
+    ) -> None:
+        super().__init__(arguments)
+        self.overload_binding_display_index = overload_binding_display_index
+
+    @classmethod
+    def from_function_error(
+        cls, e: FunctionDefaultArgumentsTypeCheckingError, /, overload_binding_display_index: int
+    ) -> Self:
+        return cls(e.default_arguments, overload_binding_display_index)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, type(self)):
+            return (
+                super().__eq__(other)
+                and self.overload_binding_display_index == other.overload_binding_display_index
+            )
+        return NotImplemented
+
+    def error_components(self, function_name: str) -> tuple[str, ...]:
+        return (
+            *super().error_components(function_name),
+            f"This happens in overload {self.overload_binding_display_index}",
         )
 
 

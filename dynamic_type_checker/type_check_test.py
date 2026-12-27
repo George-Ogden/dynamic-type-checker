@@ -20,9 +20,12 @@ from .errors.function_checking import (
     InvalidArgument,
     InvalidArguments,
     InvalidDefaultArgument,
+    InvalidDefaultArguments,
     InvalidReturnValue,
     NoMatchingOverloadsError,
+    OverloadDefaultArgumentsTypeCheckingError,
     OverloadReturnTypeCheckingError,
+    OverloadTypeCheckingAuxiliaryError,
     OverloadTypeCheckingError,
 )
 from .test_utils import (
@@ -34,6 +37,8 @@ from .test_utils import (
     invalid_return_type_function_with_args,
     keyword_arg_fn,
     no_argument_function,
+    overloaded_function_with_incorrect_default_argument,
+    overloaded_function_with_multiple_incorrect_default_arguments,
     partially_typed_arguments_function,
     positional_keyword_arg_fn,
     positional_only_arg_fn,
@@ -123,7 +128,10 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         elif issubclass(expected, Exception):
             assert type(e.value) == expected
     if isinstance(expected, FunctionTypeCheckingAuxiliaryError):
-        assert type(e.value) == FunctionTypeCheckingError
+        if isinstance(expected, OverloadTypeCheckingAuxiliaryError):
+            assert type(e.value) == OverloadTypeCheckingError
+        else:
+            assert type(e.value) == FunctionTypeCheckingError
         assert e.value.error == expected
     if isinstance(expected, FunctionTypeCheckingError):
         assert type(e.value) == type(expected)
@@ -425,7 +433,7 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             OverloadTypeCheckingError._from_function(
                 binary_overloaded_function,  # mypy: ignore[arg-type]
                 OverloadReturnTypeCheckingError(
-                    InvalidReturnValue._from_annotation(Literal[True], False), 1
+                    InvalidReturnValue._from_annotation(Literal[True], False), 2
                 ),
             ),
         ),
@@ -437,7 +445,7 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             OverloadTypeCheckingError._from_function(
                 binary_overloaded_function,  # mypy: ignore[arg-type]
                 OverloadReturnTypeCheckingError(
-                    InvalidReturnValue._from_annotation(Literal[False], True), 2
+                    InvalidReturnValue._from_annotation(Literal[False], True), 1
                 ),
             ),
         ),
@@ -447,7 +455,7 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             FunctionTypeCheckingError._from_function(
                 binary_overloaded_function,  # mypy: ignore[arg-type]
                 FunctionBindingError(
-                    FunctionArguments((True, True, True)),
+                    FunctionArguments((True, True, True)),  # mypy: ignore[arg-type]
                     TypeError("too many positional arguments"),
                 ),
             ),
@@ -484,7 +492,7 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             OverloadTypeCheckingError._from_function(
                 widening_overloaded_function,  # mypy: ignore[arg-type]
                 OverloadReturnTypeCheckingError(
-                    InvalidReturnValue._from_annotation(Literal[0], 1), 0
+                    InvalidReturnValue._from_annotation(Literal[0], 1), 1
                 ),
             ),
         ),
@@ -494,7 +502,7 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             ((3.5,), {}),
             OverloadTypeCheckingError._from_function(
                 widening_overloaded_function,  # mypy: ignore[arg-type]
-                OverloadReturnTypeCheckingError(InvalidReturnValue._from_annotation(int, 4.5), 1),
+                OverloadReturnTypeCheckingError(InvalidReturnValue._from_annotation(int, 4.5), 2),
             ),
         ),
         (
@@ -523,18 +531,63 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         ),
         (
             widening_overloaded_function,
-            ((1, 2, 3), dict()),
+            ((1, 2, 3), {}),
             OverloadTypeCheckingError._from_function(
                 widening_overloaded_function,  # mypy: ignore[arg-type]
-                NoMatchingOverloadsError(FunctionArguments((1, 2, 3), frozendict())),
+                NoMatchingOverloadsError(
+                    FunctionArguments(
+                        (1, 2, 3),  # mypy: ignore[arg-type]
+                        frozendict(),
+                    )
+                ),
             ),
         ),
         (
             widening_overloaded_function,
-            ((1, 2, 3, 4), dict()),
+            ((1, 2, 3, 4), {}),
             OverloadTypeCheckingError._from_function(
                 widening_overloaded_function,  # mypy: ignore[arg-type]
-                NoMatchingOverloadsError(FunctionArguments((1, 2, 3, 4), frozendict())),
+                NoMatchingOverloadsError(
+                    FunctionArguments(
+                        (1, 2, 3, 4),  # mypy: ignore[arg-type]
+                        frozendict(),
+                    )
+                ),
+            ),
+        ),
+        (
+            overloaded_function_with_incorrect_default_argument,
+            ((True,), {}),
+            OverloadDefaultArgumentsTypeCheckingError(
+                InvalidDefaultArguments(
+                    [
+                        InvalidDefaultArgument._from_parameter(  # mypy: ignore[list-item]
+                            Parameter(
+                                "y",
+                                Parameter.POSITIONAL_OR_KEYWORD,
+                                default=0.0,
+                                annotation=Literal[False],
+                            )
+                        )
+                    ]
+                ),
+                1,
+            ),
+        ),
+        (
+            overloaded_function_with_multiple_incorrect_default_arguments,
+            ((), {}),
+            OverloadDefaultArgumentsTypeCheckingError(
+                InvalidDefaultArguments(
+                    [
+                        InvalidDefaultArgument._from_parameter(  # mypy: ignore[list-item]
+                            Parameter(
+                                "y", Parameter.POSITIONAL_OR_KEYWORD, default=7.5j, annotation=float
+                            )
+                        )
+                    ]
+                ),
+                2,
             ),
         ),
     ],
@@ -652,6 +705,24 @@ def test_type_check_function(
                 Signature.from_function(binary_overloaded_function),  # mypy: ignore[arg-type]
                 FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(bool, 3)),
             ),
+        ),
+        (
+            overloaded_function_with_multiple_incorrect_default_arguments,
+            ((), {}),
+            dict(validate_arguments=False),
+            IndexError,
+        ),
+        (
+            overloaded_function_with_multiple_incorrect_default_arguments,
+            ((None,), {}),
+            dict(validate_arguments=False),
+            None,
+        ),
+        (
+            overloaded_function_with_multiple_incorrect_default_arguments,
+            ((3j,), {}),
+            dict(validate_arguments=False),
+            FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(float | None, 3j)),
         ),
     ],
 )
@@ -1178,6 +1249,79 @@ def test_cached_function() -> None:
             ),
             snapshot(
                 "No overloads matched `widening_overloaded_function(1, '2', z='12')`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
+            ),
+        ),
+        (
+            OverloadTypeCheckingError._from_function(
+                overloaded_function_with_incorrect_default_argument,  # mypy: ignore[arg-type]
+                NoMatchingOverloadsError(
+                    FunctionArguments(
+                        (1, "2")  # mypy: ignore[arg-type]
+                    )
+                ),
+            ),
+            snapshot(
+                "No overloads matched `overloaded_function_with_incorrect_default_argument(1, '2')`↩ The overloads are↩ 1. `overloaded_function_with_incorrect_default_argument(x: bool, y: Literal[False] = 0.0) -> float`↩ 2. `overloaded_function_with_incorrect_default_argument(x: bool, y: bool = False) -> Any`↩ 3. `overloaded_function_with_incorrect_default_argument(x: bool, y: Literal[False] = 0.0) -> float`"
+            ),
+        ),
+        (
+            FunctionTypeCheckingError._from_function(
+                overloaded_function_with_incorrect_default_argument,  # mypy: ignore[arg-type]
+                FunctionBindingError(
+                    FunctionArguments(
+                        (1, "2")  # mypy: ignore[arg-type]
+                    ),
+                    TypeError("invalid arguments"),
+                ),
+            ),
+            snapshot(
+                "Error binding arguments in call `overloaded_function_with_incorrect_default_argument(1, '2')`↩ \"invalid arguments\"↩ Signature is `overloaded_function_with_incorrect_default_argument(x: bool, y: bool = False) -> Any`"
+            ),
+        ),
+        (
+            OverloadTypeCheckingError._from_function(
+                overloaded_function_with_multiple_incorrect_default_arguments,  # mypy: ignore[arg-type]
+                OverloadDefaultArgumentsTypeCheckingError(
+                    InvalidDefaultArguments(
+                        [
+                            InvalidDefaultArgument._from_parameter(  # mypy: ignore[list-item]
+                                Parameter(
+                                    "y",
+                                    Parameter.POSITIONAL_OR_KEYWORD,
+                                    default=7.5j,
+                                    annotation=float,
+                                )
+                            )
+                        ]
+                    ),
+                    2,
+                ),
+            ),
+            snapshot(
+                "Error while type checking default arguments of 'overloaded_function_with_multiple_incorrect_default_arguments'↩ - Parameter `y: float` has default `7.5j`↩ This happens in overload 2↩ The overloads are↩ 1. `overloaded_function_with_multiple_incorrect_default_arguments(x: int = 7) -> int`↩ 2. `overloaded_function_with_multiple_incorrect_default_arguments(y: float = 7.5j) -> float`↩ 3. `overloaded_function_with_multiple_incorrect_default_arguments(z: None = ()) -> None`"
+            ),
+        ),
+        (
+            OverloadTypeCheckingError._from_function(
+                overloaded_function_with_multiple_incorrect_default_arguments,  # mypy: ignore[arg-type]
+                OverloadDefaultArgumentsTypeCheckingError(
+                    InvalidDefaultArguments(
+                        [
+                            InvalidDefaultArgument._from_parameter(  # mypy: ignore[list-item]
+                                Parameter(
+                                    "z",
+                                    Parameter.POSITIONAL_OR_KEYWORD,
+                                    default=7.5j,
+                                    annotation=float,
+                                )
+                            )
+                        ]
+                    ),
+                    3,
+                ),
+            ),
+            snapshot(
+                "Error while type checking default arguments of 'overloaded_function_with_multiple_incorrect_default_arguments'↩ - Parameter `z: float` has default `7.5j`↩ This happens in overload 3↩ The overloads are↩ 1. `overloaded_function_with_multiple_incorrect_default_arguments(x: int = 7) -> int`↩ 2. `overloaded_function_with_multiple_incorrect_default_arguments(y: float = 7.5j) -> float`↩ 3. `overloaded_function_with_multiple_incorrect_default_arguments(z: None = ()) -> None`"
             ),
         ),
     ],

@@ -4,7 +4,12 @@ from typing import Self, cast
 
 import attrs
 
-from ..errors.function_checking import FunctionArgumentsTypeCheckingError, FunctionBindingError
+from ..errors.function_checking import (
+    FunctionArgumentsTypeCheckingError,
+    FunctionBindingError,
+    FunctionDefaultArgumentsTypeCheckingError,
+    OverloadDefaultArgumentsTypeCheckingError,
+)
 from ..utils import FunctionArguments
 from .binding import FunctionBinding, OverloadBinding, OverloadedFunctionBinding
 from .callable import CallableType
@@ -25,6 +30,14 @@ class OverloadedSignature:
 
     def bind(self, arguments: FunctionArguments, /) -> FunctionBinding:
         return self.signature.bind(arguments)
+
+    def validate_default_arguments(self) -> None:
+        try:
+            self.signature.validate_default_arguments()
+        except FunctionDefaultArgumentsTypeCheckingError as e:
+            raise OverloadDefaultArgumentsTypeCheckingError.from_function_error(
+                e, self.display_index
+            ) from e
 
 
 @attrs.frozen(slots=True)
@@ -63,6 +76,8 @@ class OverloadedFunctionType(CallableType):
 
     def validate_default_arguments(self) -> None:
         self.implementation_signature.validate_default_arguments()
+        for overload in self.overloaded_signatures:
+            overload.validate_default_arguments()
 
     def bind(self, arguments: FunctionArguments, /) -> OverloadedFunctionBinding:
         return OverloadedFunctionBinding(
@@ -70,12 +85,12 @@ class OverloadedFunctionType(CallableType):
         )
 
     def bind_overload(self, arguments: FunctionArguments, /) -> OverloadBinding | None:
-        for idx, overload in enumerate(self.overloaded_signatures):
+        for overload in self.overloaded_signatures:
             try:
                 binding = overload.bind(arguments)
                 binding.validate_arguments()
             except (FunctionArgumentsTypeCheckingError, FunctionBindingError):
                 continue
             else:
-                return OverloadBinding(binding, idx)
+                return OverloadBinding(binding, overload.index)
         return None
