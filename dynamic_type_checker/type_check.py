@@ -5,7 +5,7 @@ from typing import Any, Protocol, overload
 import warnings
 
 from .errors import FunctionTypeCheckingError
-from .utils import _Missing, quote_value
+from .utils import FunctionArguments, _Missing, quote_value
 from .warnings import DisabledTypeCheckingWarning
 from .wrapped_types.callable import CallableType
 
@@ -77,7 +77,9 @@ def _type_check[**P, R](
     @functools.wraps(f)
     def validate_function(*args: P.args, **kwargs: P.kwargs) -> R:
         with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-            binding = signature.bind(args, kwargs)
+            binding = signature.bind(
+                FunctionArguments(args, kwargs)  # mypy: ignore[arg-type]
+            )
 
         if _validate_arguments:
             with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):

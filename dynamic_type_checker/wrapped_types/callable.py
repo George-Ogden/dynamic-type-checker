@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import abc
-from collections.abc import Mapping
 import inspect
 import types
 from typing import Self
 
 import attrs
 
-from ..utils import TypeAnnotation
-from .binding import FunctionBinding
+from ..utils import FunctionArguments, TypeAnnotation
+from .binding import CallableBinding
 from .wrapped import WrappedType
 
 
@@ -33,7 +32,7 @@ class CallableType(WrappedType, abc.ABC):
         raise NotImplementedError()
 
     @abc.abstractmethod
-    def bind(self, args: tuple[object, ...], kwargs: Mapping[str, object]) -> FunctionBinding:
+    def bind(self, arguments: FunctionArguments, /) -> CallableBinding:
         raise NotImplementedError()
 
     @classmethod

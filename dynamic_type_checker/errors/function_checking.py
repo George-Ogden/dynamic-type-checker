@@ -1,21 +1,22 @@
 from __future__ import annotations
 
-from collections.abc import Generator, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 import contextlib
 import inspect
 import types
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, ClassVar, Self
 
 import attrs
 from attrs import field
 
-from ..utils import TypeAnnotation, format_value, quote, quote_value
+from ..utils import FunctionArguments, TypeAnnotation, format_value, quote, quote_value
 from .base import DynamicTypeCheckingError
 
 if TYPE_CHECKING:
     from ..wrapped_types.binding import ParameterBinding
     from ..wrapped_types.callable import CallableType
     from ..wrapped_types.function_annotations import Parameter, ReturnAnnotation
+    from ..wrapped_types.overload import OverloadedFunctionType
 
 
 @attrs.frozen(repr=True, slots=True)
@@ -131,7 +132,7 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
         try:
             yield
         except FunctionTypeCheckingAuxiliaryError as e:
-            raise cls(f, typ, e) from e
+            raise type(e).main_error(f, typ, e) from e
 
     @classmethod
     def _from_function(
@@ -163,21 +164,32 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionTypeCheckingError):
-            return self.function == other.function and self.error == other.error
+            return self.function == other.function and (
+                self.error == other.error
+                or (type(self.error) is type(other.error) and str(self.error) == str(other.error))
+            )
         return NotImplemented
 
 
 class FunctionTypeCheckingAuxiliaryError(DynamicTypeCheckingError):
+    main_error: ClassVar[
+        Callable[[types.FunctionType, CallableType, Self], FunctionTypeCheckingError]
+    ] = FunctionTypeCheckingError
+
     def error_components(self, function_name: str) -> tuple[str, ...]:
         return ()
 
 
 class FunctionBindingError(FunctionTypeCheckingAuxiliaryError):
-    def __init__(self, type_error: TypeError) -> None:
+    def __init__(self, arguments: FunctionArguments, /, type_error: TypeError) -> None:
+        self.arguments = arguments
         self.extra_error = type_error
 
     def error_components(self, function_name: str) -> tuple[str, ...]:
-        return (f"Error binding arguments to {function_name!r}", f'"{self.extra_error}"')
+        return (
+            f"Error binding arguments in call `{function_name}{self.arguments}`",
+            f'"{self.extra_error}"',
+        )
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionBindingError):
@@ -219,13 +231,72 @@ class FunctionDefaultArgumentsTypeCheckingError(FunctionTypeCheckingAuxiliaryErr
 
 
 class FunctionReturnTypeCheckingError(FunctionTypeCheckingAuxiliaryError):
-    def __init__(self, ret: InvalidReturnValue) -> None:
-        self.ret = ret
+    def __init__(self, return_value: InvalidReturnValue) -> None:
+        self.return_value = return_value
 
     def error_components(self, function_name: str) -> tuple[str, ...]:
-        return (f"Error while type checking return value from {function_name!r}", f"- {self.ret}")
+        return (
+            f"Error while type checking return value from {function_name!r}",
+            f"- {self.return_value}",
+        )
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, FunctionReturnTypeCheckingError):
-            return self.ret == other.ret
+            return self.return_value == other.return_value
         return NotImplemented
+
+
+class OverloadTypeCheckingError(FunctionTypeCheckingError):
+    typ: OverloadedFunctionType
+
+    @property
+    def overload_info_components(self) -> tuple[str, ...]:
+        return (
+            "The overloads are",
+            *(
+                f"{overload.display_index}. `{self.function_name}{overload}`"
+                for overload in self.typ.overloaded_signatures
+            ),
+        )
+
+    def error_components(self) -> tuple[str, ...]:
+        extra_components = (
+            () if self.error is None else self.error.error_components(self.function_name)
+        )
+        return (*extra_components, *self.overload_info_components)
+
+
+class OverloadTypeCheckingAuxiliaryError(FunctionTypeCheckingAuxiliaryError):
+    main_error: ClassVar[
+        Callable[[types.FunctionType, CallableType, Self], FunctionTypeCheckingError]
+    ] = OverloadTypeCheckingError
+
+
+class OverloadReturnTypeCheckingError(
+    FunctionReturnTypeCheckingError, OverloadTypeCheckingAuxiliaryError
+):
+    def __init__(
+        self, return_value: InvalidReturnValue, overload_binding_display_index: int
+    ) -> None:
+        super().__init__(return_value)
+        self.overload_binding_display_index = overload_binding_display_index
+
+    @classmethod
+    def from_function_error(
+        cls, e: FunctionReturnTypeCheckingError, /, overload_binding_display_index: int
+    ) -> Self:
+        return cls(e.return_value, overload_binding_display_index)
+
+    def error_components(self, function_name: str) -> tuple[str, ...]:
+        return (
+            *super().error_components(function_name),
+            f"Arguments matched overload {self.overload_binding_display_index}",
+        )
+
+
+class NoMatchingOverloadsError(OverloadTypeCheckingAuxiliaryError):
+    def __init__(self, arguments: FunctionArguments, /) -> None:
+        self.arguments = arguments
+
+    def error_components(self, function_name: str) -> tuple[str, ...]:
+        return (f"No overloads matched `{function_name}{self.arguments}`",)

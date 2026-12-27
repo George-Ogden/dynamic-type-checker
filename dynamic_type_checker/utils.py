@@ -1,13 +1,36 @@
+from collections.abc import Iterator
 from inspect import formatannotation
+import itertools
 import types
 import typing
 from typing import Any, TypeGuard
 
+import attrs
+from attrs import field
+from frozendict import frozendict
 from typing_extensions import TypeForm, sentinel
 
 type TypeAnnotation = (
     type | typing._SpecialForm | typing.TypeAliasType | types.UnionType | TypeForm | None
 )
+
+
+@attrs.frozen(slots=True, repr=True, str=False)
+class FunctionArguments:
+    args: tuple[object, ...] = field(converter=tuple, factory=tuple)
+    kwargs: frozendict[str, object] = field(converter=frozendict, factory=frozendict)
+
+    def __str__(self) -> str:
+        return f"({str.join(', ', self._format_components())})"
+
+    def _format_components(self) -> Iterator[str]:
+        return itertools.chain(self._format_args(), self._format_kwargs())
+
+    def _format_args(self) -> Iterator[str]:
+        return map(repr, self.args)
+
+    def _format_kwargs(self) -> Iterator[str]:
+        return (f"{name}={value!r}" for name, value in self.kwargs.items())
 
 
 def is_in[T](item: Any, container: tuple[T, ...]) -> TypeGuard[T]:

@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 import inspect
 import types
 from typing import Self
@@ -12,6 +11,7 @@ from ..errors.function_checking import (
     FunctionDefaultArgumentsTypeCheckingError,
     InvalidDefaultArguments,
 )
+from ..utils import FunctionArguments
 from .binding import FunctionBinding, ParameterBindings
 from .callable import CallableType
 from .function_annotations import Parameter, ReturnAnnotation
@@ -82,12 +82,14 @@ class Signature(CallableType):
                 InvalidDefaultArguments(invalid_arguments)  # mypy: ignore[arg-type]
             )
 
-    def bind(self, args: tuple[object, ...], kwargs: Mapping[str, object]) -> FunctionBinding:
+    def bind(self, arguments: FunctionArguments, /) -> FunctionBinding:
         try:
-            binding = self.python_signature.bind(*args, **kwargs)
+            binding = self.python_signature.bind(*arguments.args, **arguments.kwargs)
             binding.apply_defaults()
         except TypeError as e:
-            raise FunctionBindingError(e) from e
+            raise FunctionBindingError(arguments, e) from e
         return FunctionBinding(
-            ParameterBindings.from_binding(binding, self.parameters), self.return_annotation
+            arguments,
+            ParameterBindings.from_binding(binding, self.parameters),
+            self.return_annotation,
         )

@@ -2,8 +2,9 @@ from collections.abc import Callable
 import functools
 import inspect
 from inspect import Parameter
-from typing import Any
+from typing import Any, Literal
 
+from frozendict import frozendict
 from inline_snapshot import snapshot
 import pytest as pt
 from utils.test_utils import check_for_errors
@@ -20,16 +21,19 @@ from .errors.function_checking import (
     InvalidArguments,
     InvalidDefaultArgument,
     InvalidReturnValue,
+    NoMatchingOverloadsError,
+    OverloadReturnTypeCheckingError,
+    OverloadTypeCheckingError,
 )
 from .test_utils import (
     CallableClass,
+    binary_overloaded_function,
     fully_mixed_function,
     incorrect_default_argument_function,
     incorrect_default_arguments_function,
     invalid_return_type_function_with_args,
     keyword_arg_fn,
     no_argument_function,
-    overloaded_function,
     partially_typed_arguments_function,
     positional_keyword_arg_fn,
     positional_only_arg_fn,
@@ -41,10 +45,13 @@ from .test_utils import (
     untyped_return_function,
     variadic_arg_function,
     variadic_kwarg_function,
+    widening_overloaded_function,
     wrong_return_type_function,
 )
 from .type_check import type_check
+from .utils import FunctionArguments
 from .warnings import DisabledTypeCheckingWarning
+from .wrapped_types.signature import Signature
 
 
 @pt.mark.parametrize(
@@ -111,13 +118,16 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         assert call() == expected
     if isinstance(expected, type):
         if issubclass(expected, FunctionTypeCheckingAuxiliaryError):
-            assert type(e.value) is FunctionTypeCheckingError
-            assert type(e.value.error) is expected
+            assert type(e.value) == FunctionTypeCheckingError
+            assert type(e.value.error) == expected
         elif issubclass(expected, Exception):
-            assert type(e.value) is expected
+            assert type(e.value) == expected
     if isinstance(expected, FunctionTypeCheckingAuxiliaryError):
-        assert type(e.value) is FunctionTypeCheckingError
+        assert type(e.value) == FunctionTypeCheckingError
         assert e.value.error == expected
+    if isinstance(expected, FunctionTypeCheckingError):
+        assert type(e.value) == type(expected)
+        assert e.value == expected
 
 
 @pt.mark.parametrize(
@@ -408,19 +418,124 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                 ]
             ),
         ),
-        pt.param(
-            overloaded_function,
+        # Overloads
+        (
+            binary_overloaded_function,
             ((False, False), {}),
-            FunctionReturnTypeCheckingError,
-            marks=pt.mark.xfail,
+            OverloadTypeCheckingError._from_function(
+                binary_overloaded_function,  # mypy: ignore[arg-type]
+                OverloadReturnTypeCheckingError(
+                    InvalidReturnValue._from_annotation(Literal[True], False), 1
+                ),
+            ),
         ),
-        (overloaded_function, ((False, True), {}), True),
-        (overloaded_function, ((True, False), {}), False),
-        pt.param(
-            overloaded_function,
+        (binary_overloaded_function, ((False, True), {}), True),
+        (binary_overloaded_function, ((True, False), {}), False),
+        (
+            binary_overloaded_function,
             ((True, True), {}),
-            FunctionReturnTypeCheckingError,
-            marks=pt.mark.xfail,
+            OverloadTypeCheckingError._from_function(
+                binary_overloaded_function,  # mypy: ignore[arg-type]
+                OverloadReturnTypeCheckingError(
+                    InvalidReturnValue._from_annotation(Literal[False], True), 2
+                ),
+            ),
+        ),
+        (
+            binary_overloaded_function,
+            ((True, True, True), {}),
+            FunctionTypeCheckingError._from_function(
+                binary_overloaded_function,  # mypy: ignore[arg-type]
+                FunctionBindingError(
+                    FunctionArguments((True, True, True)),
+                    TypeError("too many positional arguments"),
+                ),
+            ),
+        ),
+        (
+            binary_overloaded_function,
+            ((3, -1), {}),
+            FunctionTypeCheckingError(
+                binary_overloaded_function,  # mypy: ignore[arg-type]
+                Signature.from_function(binary_overloaded_function),  # mypy: ignore[arg-type]
+                FunctionArgumentsTypeCheckingError(
+                    InvalidArguments(
+                        [
+                            InvalidArgument._from_parameter(  # mypy: ignore[list-item]
+                                inspect.Parameter(
+                                    "x", Parameter.POSITIONAL_OR_KEYWORD, annotation=bool
+                                ),
+                                3,
+                            ),
+                            InvalidArgument._from_parameter(  # mypy: ignore[list-item]
+                                inspect.Parameter(
+                                    "y", Parameter.POSITIONAL_OR_KEYWORD, annotation=bool
+                                ),
+                                -1,
+                            ),
+                        ]
+                    )
+                ),
+            ),
+        ),
+        (
+            widening_overloaded_function,
+            ((), {}),
+            OverloadTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                OverloadReturnTypeCheckingError(
+                    InvalidReturnValue._from_annotation(Literal[0], 1), 0
+                ),
+            ),
+        ),
+        (widening_overloaded_function, ((3,), {}), 4),
+        (
+            widening_overloaded_function,
+            ((3.5,), {}),
+            OverloadTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                OverloadReturnTypeCheckingError(InvalidReturnValue._from_annotation(int, 4.5), 1),
+            ),
+        ),
+        (
+            widening_overloaded_function,
+            ((3.5j,), {}),
+            FunctionTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                FunctionReturnTypeCheckingError(
+                    InvalidReturnValue._from_annotation(int | float, 1 + 3.5j)
+                ),
+            ),
+        ),
+        (
+            widening_overloaded_function,
+            ((), dict(x=3)),
+            FunctionTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                FunctionBindingError(
+                    FunctionArguments(
+                        (),
+                        frozendict(x=3),  # mypy: ignore[arg-type]
+                    ),
+                    TypeError("got an unexpected keyword argument 'x'"),
+                ),
+            ),
+        ),
+        (
+            widening_overloaded_function,
+            ((1, 2, 3), dict()),
+            OverloadTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                NoMatchingOverloadsError(FunctionArguments((1, 2, 3), frozendict())),
+            ),
+        ),
+        (
+            widening_overloaded_function,
+            ((1, 2, 3, 4), dict()),
+            OverloadTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                NoMatchingOverloadsError(FunctionArguments((1, 2, 3, 4), frozendict())),
+            ),
         ),
     ],
 )
@@ -527,6 +642,17 @@ def test_type_check_function(
             UnknownTypeError,
         ),
         (unknown_argument_type_function, (("yes",), {}), dict(validate_arguments=False), ""),
+        # Overload errors
+        (
+            binary_overloaded_function,
+            ((True, 3), {}),
+            dict(validate_arguments=False),
+            FunctionTypeCheckingError(
+                binary_overloaded_function,  # mypy: ignore[arg-type]
+                Signature.from_function(binary_overloaded_function),  # mypy: ignore[arg-type]
+                FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(bool, 3)),
+            ),
+        ),
     ],
 )
 @pt.mark.filterwarnings("ignore::dynamic_type_checker.warnings.DisabledTypeCheckingWarning")
@@ -897,48 +1023,58 @@ def test_cached_function() -> None:
             FunctionTypeCheckingError._from_function(
                 lambda x, y=3: None,  # mypy: ignore[arg-type]
                 FunctionBindingError(
-                    TypeError("<lambda>() got an unexpected keyword argument 'z'")
+                    FunctionArguments(
+                        (),
+                        frozendict(x=1, y=2, z=3),  # mypy: ignore[arg-type]
+                    ),
+                    TypeError("<lambda>() got an unexpected keyword argument 'z'"),
                 ),
             ),
             snapshot(
-                "Error binding arguments to '<lambda>'↩ \"<lambda>() got an unexpected keyword argument 'z'\"↩ Signature is `<lambda>(x, y=3)`"
+                "Error binding arguments in call `<lambda>(x=1, y=2, z=3)`↩ \"<lambda>() got an unexpected keyword argument 'z'\"↩ Signature is `<lambda>(x, y=3)`"
             ),
         ),
         (
             FunctionTypeCheckingError._from_function(
                 lambda *xs: xs,  # mypy: ignore[arg-type]
                 FunctionBindingError(
-                    TypeError("<lambda>() got an unexpected keyword argument 'z'")
+                    FunctionArguments(
+                        (),
+                        frozendict(z=3),  # mypy: ignore[arg-type]
+                    ),
+                    TypeError("<lambda>() got an unexpected keyword argument 'z'"),
                 ),
             ),
             snapshot(
-                "Error binding arguments to '<lambda>'↩ \"<lambda>() got an unexpected keyword argument 'z'\"↩ Signature is `<lambda>(*xs)`"
+                "Error binding arguments in call `<lambda>(z=3)`↩ \"<lambda>() got an unexpected keyword argument 'z'\"↩ Signature is `<lambda>(*xs)`"
             ),
         ),
         (
             FunctionTypeCheckingError._from_function(
                 invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
                 FunctionBindingError(
+                    FunctionArguments(),
                     TypeError(
-                        "invalid_return_type_function_with_args() takes 0 positional arguments but 0 were given"
-                    )
+                        "invalid_return_type_function_with_args() takes 0 positional arguments but 2 were given"
+                    ),
                 ),
             ),
             snapshot(
-                "Error binding arguments to 'invalid_return_type_function_with_args'↩ \"invalid_return_type_function_with_args() takes 0 positional arguments but 0 were given\"↩ Signature is `invalid_return_type_function_with_args(x: int) -> bool`"
+                'Error binding arguments in call `invalid_return_type_function_with_args()`↩ "invalid_return_type_function_with_args() takes 0 positional arguments but 2 were given"↩ Signature is `invalid_return_type_function_with_args(x: int) -> bool`'
             ),
         ),
         (
             FunctionTypeCheckingError._from_function(
                 variadic_arg_function,  # mypy: ignore[arg-type]
                 FunctionBindingError(
+                    FunctionArguments(("a", "b", "c")),  # mypy: ignore[arg-type]
                     TypeError(
                         "variadic_arg_function() takes 0 positional arguments but 3 were given"
-                    )
+                    ),
                 ),
             ),
             snapshot(
-                "Error binding arguments to 'variadic_arg_function'↩ \"variadic_arg_function() takes 0 positional arguments but 3 were given\"↩ Signature is `variadic_arg_function(*args: bool) -> tuple`"
+                "Error binding arguments in call `variadic_arg_function('a', 'b', 'c')`↩ \"variadic_arg_function() takes 0 positional arguments but 3 were given\"↩ Signature is `variadic_arg_function(*args: bool) -> tuple`"
             ),
         ),
         (
@@ -952,11 +1088,96 @@ def test_cached_function() -> None:
         ),
         (
             FunctionTypeCheckingError._from_function(
-                overloaded_function,  # mypy: ignore[arg-type]
+                binary_overloaded_function,  # mypy: ignore[arg-type]
                 FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(str, 0)),
             ),
             snapshot(
-                "Error while type checking return value from 'overloaded_function'↩ - Return expected `str`, received `0`↩ Signature is `overloaded_function(x: bool, y: bool) -> bool`"
+                "Error while type checking return value from 'binary_overloaded_function'↩ - Return expected `str`, received `0`↩ Signature is `binary_overloaded_function(x: bool, y: bool) -> bool`"
+            ),
+        ),
+        (
+            FunctionTypeCheckingError._from_function(
+                binary_overloaded_function,  # mypy: ignore[arg-type]
+                FunctionArgumentsTypeCheckingError(
+                    InvalidArguments(
+                        [
+                            InvalidArgument._from_parameter(  # mypy: ignore[list-item]
+                                Parameter("y", Parameter.KEYWORD_ONLY, annotation=bool), 7
+                            )
+                        ]
+                    )
+                ),
+            ),
+            snapshot(
+                "Error while type checking arguments to 'binary_overloaded_function'↩ - Parameter `y: bool` received `7`↩ Signature is `binary_overloaded_function(x: bool, y: bool) -> bool`"
+            ),
+        ),
+        (
+            OverloadTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                OverloadReturnTypeCheckingError(
+                    InvalidReturnValue._from_annotation(Literal[0], 1), 1
+                ),
+            ),
+            snapshot(
+                "Error while type checking return value from 'widening_overloaded_function'↩ - Return expected `Literal[0]`, received `1`↩ Arguments matched overload 1↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
+            ),
+        ),
+        (
+            FunctionTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                FunctionBindingError(
+                    FunctionArguments(
+                        (),
+                        frozendict(x=3),  # mypy: ignore[arg-type]
+                    ),
+                    TypeError("got an unexpected keyword argument 'x'"),
+                ),
+            ),
+            snapshot(
+                "Error binding arguments in call `widening_overloaded_function(x=3)`↩ \"got an unexpected keyword argument 'x'\"↩ Signature is `widening_overloaded_function(*args: Any) -> int | float`"
+            ),
+        ),
+        (
+            OverloadTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                NoMatchingOverloadsError(
+                    FunctionArguments(
+                        (2.0,),  # mypy: ignore[arg-type]
+                        frozendict(),
+                    )
+                ),
+            ),
+            snapshot(
+                "No overloads matched `widening_overloaded_function(2.0)`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
+            ),
+        ),
+        (
+            OverloadTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                NoMatchingOverloadsError(
+                    FunctionArguments(
+                        (),
+                        frozendict(x="1", y=None),  # mypy: ignore[arg-type]
+                    )
+                ),
+            ),
+            snapshot(
+                "No overloads matched `widening_overloaded_function(x='1', y=None)`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
+            ),
+        ),
+        (
+            OverloadTypeCheckingError._from_function(
+                widening_overloaded_function,  # mypy: ignore[arg-type]
+                NoMatchingOverloadsError(
+                    FunctionArguments(
+                        (1, "2"),  # mypy: ignore[arg-type]
+                        frozendict(z="12"),  # mypy: ignore[arg-type]
+                    )
+                ),
+            ),
+            snapshot(
+                "No overloads matched `widening_overloaded_function(1, '2', z='12')`↩ The overloads are↩ 1. `widening_overloaded_function() -> Literal[0]`↩ 2. `widening_overloaded_function(x: Any) -> int`↩ 3. `widening_overloaded_function(x: Any, y: Any) -> int`"
             ),
         ),
     ],

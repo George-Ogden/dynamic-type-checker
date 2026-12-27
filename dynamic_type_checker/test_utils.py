@@ -119,15 +119,31 @@ def incorrect_default_arguments_function(  # mypy: ignore[no-untyped-def]
 
 
 @overload
-def overloaded_function(x: Literal[True], y: bool) -> Literal[False]: ...
+def binary_overloaded_function(x: Literal[True], y: bool) -> Literal[False]: ...
 
 
 @overload
-def overloaded_function(x: Literal[False], y: bool) -> Literal[True]: ...
+def binary_overloaded_function(x: Literal[False], y: bool) -> Literal[True]: ...
 
 
-def overloaded_function(x: bool, y: bool) -> bool:
+def binary_overloaded_function(x: bool, y: bool) -> bool:
     return y
+
+
+@overload
+def widening_overloaded_function() -> Literal[0]: ...
+
+
+@overload
+def widening_overloaded_function(x: Any) -> int: ...  # ty: ignore[inconsistent-overload-implementation]
+
+
+@overload
+def widening_overloaded_function(x: Any, y: Any) -> int: ...  # ty: ignore[inconsistent-overload-implementation]
+
+
+def widening_overloaded_function(*args: Any) -> int | float:
+    return sum(args, start=1)
 
 
 def unknown_return_type_function() -> LiteralString:
