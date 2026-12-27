@@ -2,7 +2,8 @@ from collections.abc import Callable
 import functools
 import inspect
 from inspect import Parameter
-from typing import Any, Literal
+import typing
+from typing import Any, Literal, overload
 
 from frozendict import frozendict
 from inline_snapshot import snapshot
@@ -868,7 +869,7 @@ def test_type_check_function_already_wrapped(
 
 
 @pt.mark.typed
-def test_cached_function() -> None:
+def test_type_check_cached_function() -> None:
 
     def uncached_function(x: Any, y: int) -> int:
         return x
@@ -889,6 +890,65 @@ def test_cached_function() -> None:
         cached_function(3.5, 4)
     assert e2.value.function is uncached_function
     assert type(e2.value.error) is FunctionReturnTypeCheckingError
+
+
+@pt.mark.typed
+@typing.no_type_check
+def test_type_check_overload(subtests: pt.Subtests) -> None:
+
+    with subtests.test("overload function checked"):
+
+        @overload
+        def foo() -> None: ...
+
+        @overload
+        @type_check  # does nothing (does not know about overload)
+        def foo(x: int) -> None: ...
+
+        def foo(x: int = 0) -> Any:
+            return x
+
+        foo(3.5)
+
+    with subtests.test("overload checked"):
+
+        @overload
+        def bar() -> None: ...
+
+        with pt.raises(ValueError) as e:
+
+            @type_check
+            @overload
+            def bar(x: int) -> None: ...
+
+        def bar(x: int = 0) -> Any:
+            return x
+
+        bar(3.5)
+
+        assert str(e.value) == snapshot(
+            "Trying to type check an overload. Add `type_check` on the definition with the implementation and all overloads will be checked."
+        )
+
+    with subtests.test("overload and definition checked"):
+
+        @overload
+        def baz() -> None: ...
+
+        with pt.raises(ValueError) as e:
+
+            @type_check
+            @overload
+            def baz(x: int) -> None: ...
+
+        @type_check
+        def bar(x: int = 0) -> Any:
+            return x
+
+        with pt.raises(OverloadTypeCheckingError) as e:
+            bar(3)
+
+        assert type(e.value.error) == OverloadReturnTypeCheckingError
 
 
 @pt.mark.parametrize(

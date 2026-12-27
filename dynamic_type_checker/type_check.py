@@ -1,6 +1,7 @@
 from collections.abc import Callable
 import functools
 import inspect
+import typing
 from typing import Any, Protocol, overload
 import warnings
 
@@ -58,6 +59,10 @@ def _type_check[**P, R](
     if not inspect.isfunction(f):
         raise NotImplementedError(
             f"Currently, only functions are supported by `type_check`, got {quote_value(f)}."
+        )
+    if f is typing._overload_dummy:  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
+        raise ValueError(
+            "Trying to type check an overload. Add `type_check` on the definition with the implementation and all overloads will be checked."
         )
     if not _validate_arguments and not _validate_return:
         warnings.warn(
