@@ -756,6 +756,20 @@ def test_check_non_checked_function_warning() -> None:
     assert w.filename == __file__
 
 
+@pt.mark.typed
+def test_check_no_type_check_function_warning() -> None:
+    with pt.warns(DisabledTypeCheckingWarning) as record:
+        checked_no_argument_function = type_check(typing.no_type_check(no_argument_function))
+    assert checked_no_argument_function is no_argument_function
+
+    assert len(record) == 1
+    w = record[0]
+    assert str(w.message) == snapshot(
+        "Trying to type check a function decorated with `@no_type_check`. `no_argument_function` will not be type checked."
+    )
+    assert w.filename == __file__
+
+
 class ClassWithManyVariants:
     def raw_static_method(a: int, *, r: Any = 0) -> int:  # mypy: ignore[misc]  # ruff: ignore[instance-method-receiver-not-named-self]
         return r

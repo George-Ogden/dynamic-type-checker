@@ -65,10 +65,13 @@ def _type_check[**P, R](
             "Trying to type check an overload. Add `type_check` on the definition with the implementation and all overloads will be checked."
         )
     if not _validate_arguments and not _validate_return:
-        warnings.warn(
-            f"Both `validate_arguments` and `validate_return` are set to `False`. `{f.__name__}` will not be type checked.",
-            DisabledTypeCheckingWarning,
-            stacklevel=3,
+        warn_disabled_type_checking(
+            f.__name__, "Both `validate_arguments` and `validate_return` are set to `False`."
+        )
+        return f
+    if getattr(f, "__no_type_check__", False) is True:
+        warn_disabled_type_checking(
+            f.__name__, "Trying to type check a function decorated with `@no_type_check`."
         )
         return f
     signature = CallableType.from_function(
@@ -99,3 +102,12 @@ def _type_check[**P, R](
         return return_value
 
     return validate_function
+
+
+def warn_disabled_type_checking(function_name: str, /, extra_msg: str) -> None:
+    assert extra_msg.endswith(".")
+    warnings.warn(
+        f"{extra_msg} `{function_name}` will not be type checked.",
+        DisabledTypeCheckingWarning,
+        stacklevel=4,
+    )
