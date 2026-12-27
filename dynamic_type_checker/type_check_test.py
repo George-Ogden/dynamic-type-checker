@@ -124,7 +124,10 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         assert call() == expected
     if isinstance(expected, type):
         if issubclass(expected, FunctionTypeCheckingAuxiliaryError):
-            assert type(e.value) == FunctionTypeCheckingError
+            if issubclass(expected, OverloadTypeCheckingAuxiliaryError):
+                assert type(e.value) == OverloadTypeCheckingError
+            else:
+                assert type(e.value) == FunctionTypeCheckingError
             assert type(e.value.error) == expected
         elif issubclass(expected, Exception):
             assert type(e.value) == expected
@@ -798,6 +801,27 @@ class ClassWithManyVariants:
 
     invalid_property_method = property(type_check(raw_invalid_property_method))
 
+    @overload
+    def overloaded_instance_method(self) -> int: ...
+    @overload
+    def overloaded_instance_method(self, x: float, /) -> int: ...
+    @type_check
+    def overloaded_instance_method(self, x: float = 0.0) -> int | float:
+        if x.is_integer():
+            return int(x)
+        return x
+
+    @classmethod
+    @overload
+    def overloaded_class_method(cls) -> int: ...
+    @classmethod
+    @overload
+    def overloaded_class_method(cls, x: int, /) -> int: ...
+    @classmethod
+    @type_check
+    def overloaded_class_method(cls, *args: int) -> int:
+        return sum(args, start=0)
+
 
 class_with_many_variants = ClassWithManyVariants()
 
@@ -873,6 +897,13 @@ class_with_many_variants = ClassWithManyVariants()
             ((), {}),
             FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(str, 0)),
         ),
+        (ClassWithManyVariants().overloaded_instance_method, ((), {}), 0),
+        (
+            ClassWithManyVariants().overloaded_instance_method,
+            ((2.5,), {}),
+            OverloadReturnTypeCheckingError,
+        ),
+        (ClassWithManyVariants().overloaded_class_method, ((1, 2), {}), NoMatchingOverloadsError),
     ],
 )
 def test_type_check_function_already_wrapped(
