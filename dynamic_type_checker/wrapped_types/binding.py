@@ -80,7 +80,7 @@ class FunctionBinding(CallableBinding):
     def validate_arguments(self) -> None:
         invalid_arguments = self.parameter_bindings.invalid_arguments()
         if invalid_arguments is not None:
-            raise FunctionArgumentsTypeCheckingError(invalid_arguments)
+            raise FunctionArgumentsTypeCheckingError(invalid_arguments, self.raw_arguments)
 
     def validate_return_value(self, return_value: object) -> None:
         invalid_return = self.return_annotation.invalid_return_value(return_value)

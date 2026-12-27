@@ -163,7 +163,10 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), "4"
                         )
                     ]
-                )
+                ),
+                FunctionArguments(
+                    "4"  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (type_check(positional_only_arg_fn), (("4",), {}), FunctionArgumentsTypeCheckingError),
@@ -184,7 +187,11 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             Parameter("idx", Parameter.KEYWORD_ONLY, annotation=int), "x"
                         )
                     ]
-                )
+                ),
+                FunctionArguments(
+                    (),
+                    dict(idx="x", seq=(1, 2, 4)),  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (
@@ -197,7 +204,11 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             Parameter("seq", Parameter.KEYWORD_ONLY, annotation=tuple), [1, 2]
                         )
                     ]
-                )
+                ),
+                FunctionArguments(
+                    (),
+                    dict(idx=3, seq=[1, 2]),  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (
@@ -223,7 +234,10 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             Parameter("args", Parameter.VAR_POSITIONAL, annotation=int), (3.0,)
                         )
                     ]
-                )
+                ),
+                FunctionArguments(
+                    (3.0,)  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (variadic_arg_function, ((), {}), ()),
@@ -242,7 +256,10 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                                 ("b", "a"),
                             )
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        ("b", "a")  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
         ),
@@ -262,7 +279,11 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             dict(a=5, b=10),
                         )
                     ]
-                )
+                ),
+                FunctionArguments(
+                    (),
+                    dict(a=5, b=10),  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (
@@ -293,7 +314,11 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             Parameter("pos_two", Parameter.POSITIONAL_ONLY, annotation=str), 2
                         ),
                     ]
-                )
+                ),
+                FunctionArguments(
+                    (1, 2),  # mypy: ignore[arg-type]
+                    dict(keyword=4.0, mixed=3),  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (
@@ -314,7 +339,11 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             Parameter("keyword", Parameter.KEYWORD_ONLY, annotation=float), None
                         ),
                     ]
-                )
+                ),
+                FunctionArguments(
+                    ("one", "two"),  # mypy: ignore[arg-type]
+                    dict(keyword=None, mixed=()),  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (
@@ -328,7 +357,11 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             (False, True, 7),
                         )
                     ]
-                )
+                ),
+                FunctionArguments(
+                    ("pos_one", "pos_two", 3, False, True, 7),  # mypy: ignore[arg-type]
+                    dict(kwarg=(), keyword=6.0, kwarg2=((),)),  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (
@@ -346,7 +379,11 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             dict(kwarg=(), kwargx=[]),
                         ),
                     ]
-                )
+                ),
+                FunctionArguments(
+                    ("one", "two"),  # mypy: ignore[arg-type]
+                    dict(keyword=1.0, mixed=None, kwarg=(), kwargx=[]),  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (partially_typed_arguments_function, ((1, True, "3", 4.0), {}), "abcd"),
@@ -364,7 +401,10 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             Parameter("c", Parameter.POSITIONAL_OR_KEYWORD, annotation=str), 3.0
                         ),
                     ]
-                )
+                ),
+                FunctionArguments(
+                    (None, object(), 3.0, object())  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (untyped_arguments_function, ((object(),), dict(y=object(), z=object())), 123),
@@ -387,7 +427,10 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                             Parameter("x", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), "one"
                         )
                     ]
-                )
+                ),
+                FunctionArguments(
+                    ("one",)  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (
@@ -487,7 +530,10 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
                                 -1,
                             ),
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        (3, -1)  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
         ),
@@ -847,7 +893,10 @@ class_with_many_variants = ClassWithManyVariants()
                                 Parameter("a", Parameter.POSITIONAL_OR_KEYWORD, annotation=int), "3"
                             )
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        ("3",)  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
         ),
@@ -870,7 +919,10 @@ class_with_many_variants = ClassWithManyVariants()
                             Parameter("a", Parameter.POSITIONAL_ONLY, annotation=int), 7.5
                         )
                     ]
-                )
+                ),
+                FunctionArguments(
+                    (None, 7.5)  # mypy: ignore[arg-type]
+                ),
             ),
         ),
         (
@@ -885,7 +937,10 @@ class_with_many_variants = ClassWithManyVariants()
                                 Parameter("a", Parameter.POSITIONAL_ONLY, annotation=int), 7.5
                             )
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        (7.5,)  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
         ),
@@ -1011,11 +1066,14 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                                 Parameter("x", Parameter.POSITIONAL_ONLY, annotation=int), ()
                             )
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        ((),)  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
             snapshot(
-                "Error while type checking arguments to 'positional_only_arg_fn'↩ - Parameter `x: int` received `()`↩ Signature is `positional_only_arg_fn(x: int, /) -> int`"
+                "Error while type checking arguments in call `positional_only_arg_fn(())`↩ - Parameter `x: int` received `()`↩ Signature is `positional_only_arg_fn(x: int, /) -> int`"
             ),
         ),
         (
@@ -1032,11 +1090,15 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                                 Parameter("keyword", Parameter.KEYWORD_ONLY, annotation=float), None
                             ),
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        (1, False, True),  # mypy: ignore[arg-type]
+                        dict(mixed=(), keyword=None),  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
             snapshot(
-                "Error while type checking arguments to 'fully_mixed_function'↩ - Parameter `mixed: int` received `()`↩ - Parameter `keyword: float` received `None`↩ Signature is `fully_mixed_function(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
+                "Error while type checking arguments in call `fully_mixed_function(1, False, True, mixed=(), keyword=None)`↩ - Parameter `mixed: int` received `()`↩ - Parameter `keyword: float` received `None`↩ Signature is `fully_mixed_function(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
             ),
         ),
         (
@@ -1050,11 +1112,15 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                                 None,
                             )
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        (1, 2),  # mypy: ignore[arg-type]
+                        dict(z=None),  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
             snapshot(
-                "Error while type checking arguments to 'untyped_arguments_function'↩ - Parameter `z` received `None`↩ Signature is `untyped_arguments_function(x, *, y, z) -> int`"
+                "Error while type checking arguments in call `untyped_arguments_function(1, 2, z=None)`↩ - Parameter `z` received `None`↩ Signature is `untyped_arguments_function(x, *, y, z) -> int`"
             ),
         ),
         (
@@ -1068,11 +1134,14 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                                 ("a", True, "c"),
                             )
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        ("a", True, "c")  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
             snapshot(
-                "Error while type checking arguments to 'variadic_arg_function'↩ - Parameter `*a: bool` received `('a', True, 'c')`↩ Signature is `variadic_arg_function(*args: bool) -> tuple`"
+                "Error while type checking arguments in call `variadic_arg_function('a', True, 'c')`↩ - Parameter `*a: bool` received `('a', True, 'c')`↩ Signature is `variadic_arg_function(*args: bool) -> tuple`"
             ),
         ),
         (
@@ -1086,11 +1155,15 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                                 dict(a=(), b="true", c=None),
                             )
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        ("a", "b"),  # mypy: ignore[arg-type]
+                        dict(a=(), b="true", c=None),  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
             snapshot(
-                "Error while type checking arguments to 'fully_mixed_function'↩ - Parameter `**kw: tuple` received `(a=(), b='true', c=None)`↩ Signature is `fully_mixed_function(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
+                "Error while type checking arguments in call `fully_mixed_function('a', 'b', a=(), b='true', c=None)`↩ - Parameter `**kw: tuple` received `(a=(), b='true', c=None)`↩ Signature is `fully_mixed_function(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
             ),
         ),
         (
@@ -1115,11 +1188,15 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                                 dict(kwarg=(), kwargx=[]),
                             ),
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        (1, False, True, 7),  # mypy: ignore[arg-type]
+                        dict(mixed=None, kwarg=(), kwargx=[]),  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
             snapshot(
-                "Error while type checking arguments to 'fully_mixed_function'↩ - Parameter `pos_one: str` received `1`↩ - Parameter `mixed: int` received `None`↩ - Parameter `*args: bool` received `(False, True, 7)`↩ - Parameter `**kwargs: tuple` received `(kwarg=(), kwargx=[])`↩ Signature is `fully_mixed_function(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
+                "Error while type checking arguments in call `fully_mixed_function(1, False, True, 7, mixed=None, kwarg=(), kwargx=[])`↩ - Parameter `pos_one: str` received `1`↩ - Parameter `mixed: int` received `None`↩ - Parameter `*args: bool` received `(False, True, 7)`↩ - Parameter `**kwargs: tuple` received `(kwarg=(), kwargx=[])`↩ Signature is `fully_mixed_function(pos_one: str, pos_two: str, /, mixed: int, *args: bool, keyword: float, **kwargs: tuple) -> tuple`"
             ),
         ),
         (
@@ -1133,11 +1210,15 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                                 {"not a valid keyword": 3, "is": 4, "<-": 5},
                             )
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        (),
+                        {"not a valid keyword": 3, "is": 4, "<-": 5},  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
             snapshot(
-                "Error while type checking arguments to 'variadic_kwarg_function'↩ - Parameter `**kwargs: str` received `(not a valid keyword=3, is=4, <-=5)`↩ Signature is `variadic_kwarg_function(**kwargs: str) -> dict`"
+                "Error while type checking arguments in call `variadic_kwarg_function(not a valid keyword=3, is=4, <-=5)`↩ - Parameter `**kwargs: str` received `(not a valid keyword=3, is=4, <-=5)`↩ Signature is `variadic_kwarg_function(**kwargs: str) -> dict`"
             ),
         ),
         (
@@ -1283,11 +1364,14 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                                 Parameter("y", Parameter.KEYWORD_ONLY, annotation=bool), 7
                             )
                         ]
-                    )
+                    ),
+                    FunctionArguments(
+                        (True, 7)  # mypy: ignore[arg-type]
+                    ),
                 ),
             ),
             snapshot(
-                "Error while type checking arguments to 'binary_overloaded_function'↩ - Parameter `y: bool` received `7`↩ Signature is `binary_overloaded_function(x: bool, y: bool) -> bool`"
+                "Error while type checking arguments in call `binary_overloaded_function(True, 7)`↩ - Parameter `y: bool` received `7`↩ Signature is `binary_overloaded_function(x: bool, y: bool) -> bool`"
             ),
         ),
         (

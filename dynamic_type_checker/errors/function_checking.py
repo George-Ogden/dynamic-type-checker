@@ -198,18 +198,21 @@ class FunctionBindingError(FunctionTypeCheckingAuxiliaryError):
 
 
 class FunctionArgumentsTypeCheckingError(FunctionTypeCheckingAuxiliaryError):
-    def __init__(self, arguments: InvalidArguments) -> None:
-        self.arguments = arguments
+    def __init__(
+        self, invalid_arguments: InvalidArguments, call_arguments: FunctionArguments
+    ) -> None:
+        self.invalid_arguments = invalid_arguments
+        self.call_arguments = call_arguments
 
     def error_components(self, function_name: str) -> tuple[str, ...]:
         return (
-            f"Error while type checking arguments to {function_name!r}",
-            *(f"- {argument}" for argument in self.arguments),
+            f"Error while type checking arguments in call `{function_name}{self.call_arguments}`",
+            *(f"- {argument}" for argument in self.invalid_arguments),
         )
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, type(self)):
-            return self.arguments == other.arguments
+            return self.invalid_arguments == other.invalid_arguments
         return NotImplemented
 
 
