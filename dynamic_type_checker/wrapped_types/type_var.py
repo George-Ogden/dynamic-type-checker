@@ -2,17 +2,20 @@ import typing
 from typing import Self
 
 import attrs
-from attrs import field
+from attrs import field, validators
 
 from ..utils import TypeAnnotation
 from .any import AnyType, WrappedType
+from .union import UnionType
 
 
 @attrs.frozen(slots=True, repr=True, str=False)
 class TypeVarType(WrappedType):
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
-        return BoundTypeVarType.from_annotation(annotation)  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+        return ConstrainedTypeVarType.from_annotation(
+            annotation
+        ) or BoundTypeVarType.from_annotation(annotation)  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
 
 @attrs.frozen(slots=True, repr=True, str=False)
@@ -32,4 +35,24 @@ class BoundTypeVarType(WrappedType):
         return None
 
 
-class ConstrainedTypeVarType(WrappedType): ...
+@attrs.frozen(slots=True, repr=True, str=False)
+class ConstrainedTypeVarType(WrappedType):
+    constraints: tuple[WrappedType, ...] = field(converter=tuple, validator=validators.min_len(2))
+
+    def check(self, obj: object) -> bool:
+        return UnionType(
+            self.python_type,
+            self.constraints,  # mypy: ignore[arg-type]
+        ).check(obj)
+
+    @classmethod
+    def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
+        if isinstance(annotation, typing.TypeVar) and annotation.__constraints__:
+            return cls(
+                annotation,
+                map(
+                    WrappedType.validate,  # mypy: ignore[arg-type]
+                    annotation.__constraints__,
+                ),
+            )
+        return None
