@@ -31,9 +31,9 @@ class MissingTypeArgumentsError(MalformedTypeError):
 class CyclicTypeError(MalformedTypeError):
     def __init__(self, typ: TypeAnnotation, cycle: Collection[TypeAliasType]) -> None:
         self.cycle = cycle
+        assert len(self.cycle) > 0
 
     def __str__(self) -> str:
-        assert len(self.cycle) > 0
         try:
             return self.recursive_alias_msg()
         except ValueError:
