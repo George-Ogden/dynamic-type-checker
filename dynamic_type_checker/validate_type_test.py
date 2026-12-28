@@ -1,15 +1,20 @@
 # ruff: file-ignore[non-pep604-annotation-union]
 # ty: ignore[invalid-type-form,invalid-type-alias-type]
+import contextlib
 import sys
+import types
 import typing
 from typing import Any, Literal, TypeAliasType
 
 from debug import pprint
 from inline_snapshot import snapshot
 import pytest as pt
+import typing_extensions
 
+from .errors import UnknownTypeError
 from .errors.malformed_type import (
     CyclicTypeError,
+    ExplicitlyDisallowedTypeError,
     InvalidLiteralValueError,
     MalformedTypeError,
     MissingTypeArgumentsError,
@@ -33,6 +38,7 @@ from .validate_type import validate_type
 @pt.mark.parametrize(
     "typ, error_cls, error_msg",
     [
+        # Literal types
         (
             typing.Literal,
             MissingTypeArgumentsError,
@@ -52,6 +58,7 @@ from .validate_type import validate_type
                 "`Literal[a_function]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `<function a_function at [ID]>`.)"
             ),
         ),
+        # Union types
         (
             typing.Union,
             MissingTypeArgumentsError,
@@ -71,6 +78,7 @@ from .validate_type import validate_type
                 "`Union[bool, Literal[float]]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `<class 'float'>`.)"
             ),
         ),
+        # Type aliases
         (
             typing.TypeAliasType("BrokenTypeAlias", typing.Literal[float]),
             InvalidLiteralValueError,
@@ -113,6 +121,7 @@ from .validate_type import validate_type
                 "`Literal[ZeroOrOneUnion]` is not a valid type. `Literal` types may only contain primitive values, enum values, nested literals or aliases to literal types (got `Zero | One`.)"
             ),
         ),
+        # Recursive types
         (
             RecursiveTypeAlias,
             CyclicTypeError,
@@ -148,14 +157,65 @@ from .validate_type import validate_type
                 "`RecursiveLiteralType` is not a valid type. The type alias `RecursiveLiteralType` is defined in terms of itself."
             ),
         ),
+        # Allowed types
+        (type, None, ""),
+        (types.FunctionType, None, ""),
+        (typing.Self, None, ""),
+        (typing_extensions.sentinel, None, ""),
+        (typing_extensions.sentinel("_MISSING"), None, ""),
+        ("string annotation", None, ""),
+        (typing.LiteralString, None, ""),
+        (typing.TypeVar("T"), None, ""),  # ty: ignore[invalid-legacy-type-variable]
+        (typing.ParamSpec("P"), None, ""),  # ty: ignore[invalid-paramspec]
+        (type | None, None, ""),
+        (tuple, None, ""),
+        (typing.ForwardRef("CustomTypeHint"), None, ""),
+        # Disallowed types
+        ((), ExplicitlyDisallowedTypeError, snapshot("`()` is not a valid type.")),
+        (
+            (int, str),
+            ExplicitlyDisallowedTypeError,
+            snapshot("`(<class 'int'>, <class 'str'>)` is not a valid type."),
+        ),
+        (
+            typing.get_args,
+            ExplicitlyDisallowedTypeError,
+            snapshot("`<function get_args at [ID]>` is not a valid type."),
+        ),
+        (
+            typing.TYPE_CHECKING,
+            ExplicitlyDisallowedTypeError,
+            snapshot("`False` is not a valid type."),
+        ),
+        (..., ExplicitlyDisallowedTypeError, snapshot("`...` is not a valid type.")),
+        ({"set"}, ExplicitlyDisallowedTypeError, snapshot("`{'set'}` is not a valid type.")),
+        (
+            lambda: None,
+            ExplicitlyDisallowedTypeError,
+            snapshot("`<function <lambda> at [ID]>` is not a valid type."),
+        ),
+        (
+            typing_extensions.get_annotations,
+            ExplicitlyDisallowedTypeError,
+            snapshot("`<function get_annotations at [ID]>` is not a valid type."),
+        ),
+        (
+            typing.Union[..., int],
+            ExplicitlyDisallowedTypeError,
+            snapshot("`Union[..., int]` is not a valid type. `...` is not a valid type."),
+        ),
     ],
 )
-def test_validate_type(typ: Any, error_cls: type[Exception], error_msg: str) -> None:
+def test_validate_type(typ: Any, error_cls: type[Exception] | None, error_msg: str) -> None:
     pprint(typ, prefix="typ = ", file=sys.stderr)
-    with pt.raises(MalformedTypeError) as e:
-        validate_type(typ)
-    assert replace_id(str(e.value)) == error_msg
-    if isinstance(e.value, NestedMalformedTypeError):
-        assert type(e.value.error) is error_cls
+    if error_cls is None:
+        with contextlib.suppress(UnknownTypeError):
+            validate_type(typ)
     else:
-        assert type(e.value) is error_cls
+        with pt.raises(MalformedTypeError) as e:
+            validate_type(typ)
+        assert replace_id(str(e.value)) == error_msg
+        if isinstance(e.value, NestedMalformedTypeError):
+            assert type(e.value.error) is error_cls
+        else:
+            assert type(e.value) is error_cls

@@ -2,6 +2,7 @@
 
 from .alias import TypeAliasType
 from .any import AnyType
+from .disallowed import DisallowedTypes
 from .function_annotations import EmptyAnnotation
 from .literal import LiteralType
 from .never import NeverType
@@ -19,6 +20,7 @@ register_wrapped_type(EmptyAnnotation)
 register_wrapped_type(NoneType)
 register_wrapped_type(NeverType)
 register_wrapped_type(TypeType)
+register_wrapped_type(DisallowedTypes)
 register_wrapped_type(UnknownType)
 
 __all__ = [
