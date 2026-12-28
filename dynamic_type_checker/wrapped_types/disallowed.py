@@ -10,6 +10,12 @@ from .wrapped import WrappedType
 
 @attrs.frozen(slots=True, init=False)
 class DisallowedTypes(WrappedType):
+    """
+    Explicitly disallow some types during the validation process.
+    This class cannot be instantiated.
+    It prevents `UnknownTypeError` from things that cannot be type annotations (like a list).
+    """
+
     def __init__(self) -> None:
         raise ValueError("Disallowed type cannot be instantiated.")
 
@@ -18,9 +24,7 @@ class DisallowedTypes(WrappedType):
 
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> None:
-        if isinstance(annotation, (tuple, types.FunctionType, bool, list)):
-            raise ExplicitlyDisallowedTypeError(annotation)
-        if (
+        if isinstance(annotation, (tuple, types.FunctionType, bool, list)) or not (
             isinstance(
                 annotation,
                 (
@@ -34,5 +38,4 @@ class DisallowedTypes(WrappedType):
             or typing.get_origin(annotation) is not None
             or getattr(type(annotation), "__module__", "") in ("typing", "typing_extensions")
         ):
-            return
-        raise ExplicitlyDisallowedTypeError(annotation)
+            raise ExplicitlyDisallowedTypeError(annotation)
