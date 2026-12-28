@@ -60,3 +60,11 @@ class InvalidLiteralValueError(MalformedTypeError):
 
     def __str__(self) -> str:
         return f"{quote_type(typing.Literal)} types may only contain primitive values, enum values, nested literals or aliases to literal types (got {quote_value(self.value)}.)"
+
+
+class ExplicitlyDisallowedTypeError(MalformedTypeError):
+    def __init__(self, annotation: TypeAnnotation) -> None:
+        super().__init__(annotation)
+
+    def __str__(self) -> str:
+        return f"{quote_type(self.annotation)} may not be used as a type annotation."

@@ -43,6 +43,8 @@ def quote(item: object, /) -> str:
 
 
 def format_type(typ: TypeAnnotation, /) -> str:
+    if typ is ...:  # mypy: ignore[comparison-overlap]
+        return "..."  # mypy: ignore[unreachable]
     return formatannotation(typ)
 
 
