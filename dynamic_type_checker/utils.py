@@ -11,7 +11,13 @@ from frozendict import frozendict
 from typing_extensions import TypeForm, sentinel
 
 type TypeAnnotation = (
-    type | typing._SpecialForm | typing.TypeAliasType | types.UnionType | TypeForm | None
+    type
+    | typing._SpecialForm
+    | typing.TypeAliasType
+    | types.UnionType
+    | typing.TypeVar
+    | TypeForm
+    | None
 )
 
 

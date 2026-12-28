@@ -1,5 +1,5 @@
 # ruff: file-ignore[non-pep585-annotation,non-pep604-annotation-union,redundant-bool-literal,unnecessary-literal-union]
-# ty: ignore[invalid-type-form]
+# ty: ignore[invalid-type-form,invalid-legacy-type-variable]
 from collections import namedtuple
 import math
 import sys
@@ -9,6 +9,7 @@ from unittest import mock
 
 from debug import pprint
 import pytest as pt
+import typing_extensions
 from typing_extensions import TypeForm
 
 from .check_type import check_type
@@ -82,9 +83,7 @@ from .utils import TypeAnnotation
             CustomMetaclassIsInstance,
             CustomMetaclassIsInstance(),
             False,
-            marks=pt.mark.xfail(
-                strict=False
-            ),  # see https://github.com/python/cpython/issues/144873
+            marks=pt.mark.xfail,  # see https://github.com/python/cpython/issues/144873
         ),
         (CustomMetaclassIsInstance, CustomMetaclassSubclassIsInstance(), False),
         (CustomMetaclassSubclassIsInstance, 2, True),
@@ -285,6 +284,27 @@ from .utils import TypeAnnotation
             True,
         ),
         (tuple[tuple[tuple[None]]], RecursiveNamedTuple(RecursiveNamedTuple(None)), False),
+        # Type variables
+        (typing.TypeVar("T"), "", True),
+        (typing.TypeVar("T"), object(), True),
+        (typing.TypeVar("T"), None, True),
+        (typing.TypeVar("T", bound=str), str, False),
+        (typing.TypeVar("T", bound=str), "str", True),
+        (typing.TypeVar("T", bound=int | str), 2, True),
+        (typing.TypeVar("T", bound=int | str), "str", True),
+        (typing.TypeVar("T", bound=int | str), 3.5, False),
+        (typing.TypeVar("U", bound=None), None, True),
+        pt.param(
+            typing.TypeVar("U", bound=None), object, False, marks=pt.mark.xfail
+        ),  # see https://github.com/python/cpython/issues/129543
+        (typing_extensions.TypeVar("T", bound=int), 3, True),
+        (typing_extensions.TypeVar("T", bound=int), 3.5, False),
+        (typing.TypeVar("T", bound=typing.TypeVar("U", bound=float)), 3.5, True),
+        (typing.TypeVar("T", bound=typing.TypeVar("U", bound=float)), None, False),
+        (typing.TypeVar("T_co", bound=float, covariant=True), 2.0, True),
+        (typing.TypeVar("T_co", bound=float, covariant=True), None, False),
+        (typing.TypeVar("T_contra", bound=float, contravariant=True), 2.0, True),
+        (typing.TypeVar("T_contra", bound=float, contravariant=True), None, False),
     ],
 )
 def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:

@@ -260,7 +260,7 @@ type BigMutuallyRecursiveTypeAlias2 = BigMutuallyRecursiveTypeAlias3
 type BigMutuallyRecursiveTypeAlias3 = BigMutuallyRecursiveTypeAlias1
 type RecursiveUnionType = RecursiveUnionType | int
 type RecursiveLiteralType = Literal[RecursiveLiteralType]
-
 type DiamondType = IntAlias | IntAliasAlias
+
 type RecursiveTuple = tuple[int, RecursiveTuple | None]
 type InvalidTuple = tuple[int, RecursiveTypeAlias]
