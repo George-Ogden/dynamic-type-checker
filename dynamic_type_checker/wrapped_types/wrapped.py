@@ -5,7 +5,7 @@ from typing import ClassVar, Self
 
 import attrs
 
-from ..errors.malformed_type import MalformedTypeError, NestedMalformedTypeError
+from ..errors.nested import _NestedError, _UnnestedError
 from ..utils import TypeAnnotation, format_type
 
 
@@ -46,10 +46,10 @@ class WrappedType(abc.ABC):
                 wrapped_type = wrapped_type_cls.from_annotation(annotation)
                 if wrapped_type is not None:
                     return wrapped_type
-        except NestedMalformedTypeError as e:
-            raise NestedMalformedTypeError(annotation, e.error) from None
-        except MalformedTypeError as e:
-            raise NestedMalformedTypeError(annotation, e) from None
+        except _NestedError as e:
+            raise type(e)(annotation, e.error) from None
+        except _UnnestedError as e:
+            raise e.nested_error(annotation, e) from None
         raise AssertionError("Unreachable")
 
 

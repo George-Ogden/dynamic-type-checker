@@ -3,6 +3,7 @@
 # ty: ignore[invalid-type-form,cyclic-type-alias-definition]
 import enum
 import re
+import typing
 from typing import Any, Literal, LiteralString, NoReturn, TypeAlias, TypeAliasType, overload
 
 
@@ -217,6 +218,27 @@ class CallableClass:
         return x
 
 
+class NamedNumber(typing.NamedTuple):
+    name: str
+    number: float
+
+
+class DuckTuple(tuple[Literal["duck"], ...]):
+    def __init__(self) -> None:
+        super().__init__()
+
+    def __len__(self) -> Literal[4]:
+        return 4
+
+    def __getitem__(self, idx: Any, /) -> Any:
+        return "duck"
+
+
+class LyingTuple(tuple[object, ...]):
+    def __len__(self) -> int:
+        return super().__len__() + 1
+
+
 type IntAlias = int
 type UnionAlias = int | str | OneFieldClass
 type IntAliasAlias = IntAlias
@@ -240,3 +262,5 @@ type RecursiveUnionType = RecursiveUnionType | int
 type RecursiveLiteralType = Literal[RecursiveLiteralType]
 
 type DiamondType = IntAlias | IntAliasAlias
+type RecursiveTuple = tuple[int, RecursiveTuple | None]
+type InvalidTuple = tuple[int, RecursiveTypeAlias]

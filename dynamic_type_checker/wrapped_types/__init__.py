@@ -7,6 +7,7 @@ from .function_annotations import EmptyAnnotation
 from .literal import LiteralType
 from .never import NeverType
 from .none import NoneType
+from .tuple import HeterogeneousTupleType, TupleType
 from .type import TypeType
 from .union import UnionType
 from .unknown import UnknownType
@@ -20,14 +21,17 @@ register_wrapped_type(EmptyAnnotation)
 register_wrapped_type(NoneType)
 register_wrapped_type(NeverType)
 register_wrapped_type(TypeType)
+register_wrapped_type(TupleType)
 register_wrapped_type(DisallowedTypes)
 register_wrapped_type(UnknownType)
 
 __all__ = [
     "AnyType",
+    "HeterogeneousTupleType",
     "LiteralType",
     "NeverType",
     "NoneType",
+    "TupleType",
     "TypeAliasType",
     "TypeType",
     "WrappedType",

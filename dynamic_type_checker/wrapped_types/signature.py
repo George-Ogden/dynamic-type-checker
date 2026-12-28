@@ -87,7 +87,7 @@ class Signature(CallableType):
             binding = self.python_signature.bind(*arguments.args, **arguments.kwargs)
             binding.apply_defaults()
         except TypeError as e:
-            raise FunctionBindingError(arguments, e) from e
+            raise FunctionBindingError(arguments, e) from None
         return FunctionBinding(
             arguments,
             ParameterBindings.from_binding(binding, self.parameters),

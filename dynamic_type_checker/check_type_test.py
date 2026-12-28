@@ -1,5 +1,7 @@
-# ruff: file-ignore[non-pep604-annotation-union, redundant-bool-literal, unnecessary-literal-union]
+# ruff: file-ignore[non-pep585-annotation,non-pep604-annotation-union,redundant-bool-literal,unnecessary-literal-union]
 # ty: ignore[invalid-type-form]
+from collections import namedtuple
+import math
 import sys
 import types
 import typing
@@ -11,7 +13,8 @@ from typing_extensions import TypeForm
 
 from .check_type import check_type
 from .config import CONFIG, UnknownTypeBehavior
-from .errors import UnknownTypeError
+from .errors.unknown import NestedUnknownTypeError
+from .future_annotations_test_utils import RecursiveNamedTuple
 from .test_utils import (
     AClassAlias,
     Bull,
@@ -19,10 +22,13 @@ from .test_utils import (
     CustomMetaclassIsInstance,
     CustomMetaclassSubclassIsInstance,
     DiamondType,
+    DuckTuple,
     EmptyClass,
     EqualityError,
     IntAlias,
     IntAliasAlias,
+    LyingTuple,
+    NamedNumber,
     One,
     OneFieldClass,
     Rotations,
@@ -191,6 +197,94 @@ from .utils import TypeAnnotation
         (DiamondType, 3, True),
         (DiamondType, "hi", False),
         # tuple types
+        (tuple[()], (), True),
+        (tuple[()], ((),), False),
+        (tuple[int], (1,), True),
+        (tuple[int], (1, 2), False),
+        (tuple[int, str], (1, "2"), True),
+        (tuple[int, str], ("2", 1), False),
+        (tuple[int, str], (2, 1), False),
+        (tuple[int, str], ("2", "1"), False),
+        (tuple[tuple[()], int | None, tuple[()]], ((), None, ()), True),
+        (tuple[tuple[()], int | None, tuple[()]], ((), 1, ()), True),
+        (tuple[tuple[()], int | None, tuple[()]], (None, 1, ()), False),
+        (typing.Tuple[typing.Literal[0], typing.Literal[1]], (0, 1), True),
+        (typing.Tuple[typing.Literal[0], typing.Literal[1]], (1, 0), False),
+        (tuple[typing.Literal[0], typing.Literal[1]], [0, 1], False),
+        (tuple[int, int, int], {0, 1, 2}, False),
+        (tuple[int, ...], (0, 1, 2), True),
+        (tuple[int, ...], (0,), True),
+        (tuple[int, ...], (), True),
+        (typing.Tuple[int, ...], (0,), True),
+        (typing.Tuple[int, ...], (None,), False),
+        (tuple[int, ...], (0, 1, 2, 3.0), False),
+        (tuple[int, ...], {0, 1, 2}, False),
+        (tuple[tuple[str, ...], ...], ((), ("1",), ("2", "3")), True),
+        (tuple[tuple[str, ...], ...], ((), ("1",), "2"), False),
+        (
+            tuple,
+            namedtuple("Thing", ["number", "letter"])(1, "2"),  # mypy: ignore[arg-type,call-arg]  # ruff: ignore[collections-named-tuple]
+            True,
+        ),
+        (
+            tuple[int, str],
+            namedtuple("Thing", ["number", "letter"])(1, "2"),  # mypy: ignore[arg-type,call-arg]  # ruff: ignore[collections-named-tuple]
+            True,
+        ),
+        (
+            tuple[int, str, int],
+            namedtuple("Thing", ["number", "letter"])(1, "2"),  # mypy: ignore[arg-type,call-arg]  # ruff: ignore[collections-named-tuple]
+            False,
+        ),
+        (
+            tuple[str, int],
+            namedtuple("Thing", ["number", "letter"])(1, "2"),  # mypy: ignore[arg-type,call-arg]  # ruff: ignore[collections-named-tuple]
+            False,
+        ),
+        (
+            tuple[int, int],
+            namedtuple("Point", ["x", "y"])(1, 2),  # mypy: ignore[arg-type,call-arg]  # ruff: ignore[collections-named-tuple]
+            True,
+        ),
+        (
+            tuple[int, ...],
+            namedtuple("Point", ["x", "y"])(1, 2),  # mypy: ignore[arg-type,call-arg]  # ruff: ignore[collections-named-tuple]
+            True,
+        ),
+        (
+            tuple[int, int, int],
+            namedtuple("Point", ["x", "y"])(1, 2),  # mypy: ignore[arg-type,call-arg]  # ruff: ignore[collections-named-tuple]
+            False,
+        ),
+        (tuple[str, int], NamedNumber("a", ord("a")), True),
+        (tuple[str, int], NamedNumber("e", math.e), False),
+        (tuple[str, float], NamedNumber("e", math.e), True),
+        (tuple[str, ...], NamedNumber("e", math.e), False),
+        (tuple[float, ...], NamedNumber("e", math.e), False),
+        (tuple[str, ...], NamedNumber("e", typing.cast(float, "10")), True),
+        (tuple[str, ...], DuckTuple(), True),
+        (TypeForm(tuple[typing.Literal["duck"], ...]), DuckTuple(), True),
+        (tuple[str, str, str, str], DuckTuple(), False),
+        (tuple[str, str, str], DuckTuple(), False),
+        pt.param(
+            TypeForm(tuple[typing.Literal["do"], ...]), DuckTuple(), False, marks=pt.mark.xfail
+        ),
+        (tuple, LyingTuple((1, 2, 3)), True),
+        (tuple[int, ...], LyingTuple((1, 2, 3)), True),
+        (tuple[int, int, int], LyingTuple((1, 2, 3)), False),
+        (tuple[int, int, int, int], LyingTuple((1, 2, 3)), False),
+        pt.param(
+            RecursiveNamedTuple,
+            RecursiveNamedTuple("oops"),  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            False,
+            marks=pt.mark.xfail,
+        ),
+        (
+            tuple[tuple[tuple[None]]],
+            RecursiveNamedTuple(RecursiveNamedTuple(RecursiveNamedTuple(None))),
+            True,
+        ),
+        (tuple[tuple[tuple[None]]], RecursiveNamedTuple(RecursiveNamedTuple(None)), False),
     ],
 )
 def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:
@@ -202,7 +296,7 @@ def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:
 @pt.mark.parametrize(
     "typ, behavior, obj, succeeds",
     [
-        (typing.LiteralString, "raise", "", UnknownTypeError),
+        (typing.LiteralString, "raise", "", NestedUnknownTypeError),
         (typing.LiteralString, "allow", "", True),
         (typing.LiteralString, "disallow", "", False),
     ],

@@ -132,7 +132,7 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
         try:
             yield
         except FunctionTypeCheckingAuxiliaryError as e:
-            raise type(e).main_error(f, typ, e) from e
+            raise type(e).main_error(f, typ, e) from None
 
     @classmethod
     def _from_function(
