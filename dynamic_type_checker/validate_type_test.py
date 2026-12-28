@@ -1,4 +1,4 @@
-# ruff: file-ignore[non-pep604-annotation-union]
+# ruff: file-ignore[non-pep585-annotation,non-pep604-annotation-union]
 # ty: ignore[invalid-type-form,invalid-type-alias-type]
 import contextlib
 import sys
@@ -23,9 +23,11 @@ from .errors.unknown import UnknownTypeError
 from .test_utils import (
     BigMutuallyRecursiveTypeAlias3,
     InvalidLiteral,
+    InvalidTuple,
     MutuallyRecursiveTypeAlias1,
     OneFieldClass,
     RecursiveLiteralType,
+    RecursiveTuple,
     RecursiveTypeAlias,
     RecursiveUnionType,
     ZeroOrOneUnion,
@@ -157,6 +159,20 @@ from .validate_type import validate_type
                 "`RecursiveLiteralType` is not a valid type. The type alias `RecursiveLiteralType` is defined in terms of itself."
             ),
         ),
+        (
+            RecursiveTuple,
+            CyclicTypeError,
+            snapshot(
+                "`RecursiveTuple` is not a valid type. The type alias `RecursiveTuple` is defined in terms of itself."
+            ),
+        ),
+        (
+            InvalidTuple,
+            CyclicTypeError,
+            snapshot(
+                "`InvalidTuple` is not a valid type. The type alias `RecursiveTypeAlias` is defined in terms of itself."
+            ),
+        ),
         # Allowed types
         (type, None, ""),
         (types.FunctionType, None, ""),
@@ -243,7 +259,7 @@ from .validate_type import validate_type
             ),
         ),
         (
-            typing.Tuple[..., ...],  # ruff: ignore[non-pep585-annotation]
+            typing.Tuple[..., ...],
             ExplicitlyDisallowedTypeError,
             snapshot("`Tuple[..., ...]` is not a valid type. `...` is not a valid type."),
         ),

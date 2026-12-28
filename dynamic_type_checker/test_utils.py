@@ -262,3 +262,5 @@ type RecursiveUnionType = RecursiveUnionType | int
 type RecursiveLiteralType = Literal[RecursiveLiteralType]
 
 type DiamondType = IntAlias | IntAliasAlias
+type RecursiveTuple = tuple[int, RecursiveTuple | None]
+type InvalidTuple = tuple[int, RecursiveTypeAlias]

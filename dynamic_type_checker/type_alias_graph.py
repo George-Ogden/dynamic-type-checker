@@ -73,7 +73,10 @@ class TypeAliasGraph:
     def expand_type(cls, typ: TypeAnnotation) -> Iterable[TypeAliasType]:
         if isinstance(typ, typing.TypeAliasType):
             yield typ
-        elif is_in(typing.get_origin(typ), (typing.Literal, typing.Union, types.UnionType)):
+        elif is_in(
+            typing.get_origin(typ),
+            (typing.Literal, typing.Union, types.UnionType, typing.Tuple, tuple),  # ruff: ignore[non-pep585-annotation]
+        ):
             for arg in typing.get_args(typ):
                 yield from cls.expand_type(arg)
 

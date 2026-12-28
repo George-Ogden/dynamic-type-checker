@@ -1,4 +1,4 @@
-# ruff: file-ignore[non-pep604-annotation-union, redundant-bool-literal, unnecessary-literal-union]
+# ruff: file-ignore[non-pep585-annotation,non-pep604-annotation-union,redundant-bool-literal,unnecessary-literal-union]
 # ty: ignore[invalid-type-form]
 from collections import namedtuple
 import math
@@ -14,6 +14,7 @@ from typing_extensions import TypeForm
 from .check_type import check_type
 from .config import CONFIG, UnknownTypeBehavior
 from .errors.unknown import NestedUnknownTypeError
+from .future_annotations_test_utils import RecursiveNamedTuple
 from .test_utils import (
     AClassAlias,
     Bull,
@@ -207,15 +208,15 @@ from .utils import TypeAnnotation
         (tuple[tuple[()], int | None, tuple[()]], ((), None, ()), True),
         (tuple[tuple[()], int | None, tuple[()]], ((), 1, ()), True),
         (tuple[tuple[()], int | None, tuple[()]], (None, 1, ()), False),
-        (typing.Tuple[typing.Literal[0], typing.Literal[1]], (0, 1), True),  # ruff: ignore[non-pep585-annotation]
-        (typing.Tuple[typing.Literal[0], typing.Literal[1]], (1, 0), False),  # ruff: ignore[non-pep585-annotation]
+        (typing.Tuple[typing.Literal[0], typing.Literal[1]], (0, 1), True),
+        (typing.Tuple[typing.Literal[0], typing.Literal[1]], (1, 0), False),
         (tuple[typing.Literal[0], typing.Literal[1]], [0, 1], False),
         (tuple[int, int, int], {0, 1, 2}, False),
         (tuple[int, ...], (0, 1, 2), True),
         (tuple[int, ...], (0,), True),
         (tuple[int, ...], (), True),
-        (typing.Tuple[int, ...], (0,), True),  # ruff: ignore[non-pep585-annotation]
-        (typing.Tuple[int, ...], (None,), False),  # ruff: ignore[non-pep585-annotation]
+        (typing.Tuple[int, ...], (0,), True),
+        (typing.Tuple[int, ...], (None,), False),
         (tuple[int, ...], (0, 1, 2, 3.0), False),
         (tuple[int, ...], {0, 1, 2}, False),
         (tuple[tuple[str, ...], ...], ((), ("1",), ("2", "3")), True),
@@ -277,6 +278,18 @@ from .utils import TypeAnnotation
             False,
             marks=pt.mark.xfail(raises=IndexError),
         ),
+        pt.param(
+            RecursiveNamedTuple,
+            RecursiveNamedTuple("oops"),  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            False,
+            marks=pt.mark.xfail,
+        ),
+        (
+            tuple[tuple[tuple[None]]],
+            RecursiveNamedTuple(RecursiveNamedTuple(RecursiveNamedTuple(None))),
+            True,
+        ),
+        (tuple[tuple[tuple[None]]], RecursiveNamedTuple(RecursiveNamedTuple(None)), False),
     ],
 )
 def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:
