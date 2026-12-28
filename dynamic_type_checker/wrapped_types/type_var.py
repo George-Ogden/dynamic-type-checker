@@ -48,6 +48,7 @@ class ConstrainedTypeVarType(WrappedType):
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
         if isinstance(annotation, typing.TypeVar) and annotation.__constraints__:
+            assert annotation.__bound__ is None
             return cls(
                 annotation,
                 map(

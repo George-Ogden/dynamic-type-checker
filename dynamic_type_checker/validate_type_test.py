@@ -1,10 +1,10 @@
 # ruff: file-ignore[non-pep585-annotation,non-pep604-annotation-union]
-# ty: ignore[invalid-type-form,invalid-type-alias-type]
+# ty: ignore[invalid-type-form,invalid-type-alias-type,invalid-legacy-type-variable]
 import contextlib
 import sys
 import types
 import typing
-from typing import Any, Literal, TypeAliasType
+from typing import Any, Literal, TypeAliasType, TypeVar
 
 from debug import pprint
 from inline_snapshot import snapshot
@@ -181,7 +181,7 @@ from .validate_type import validate_type
         (typing_extensions.sentinel("_MISSING"), None, ""),
         ("string annotation", None, ""),
         (typing.LiteralString, None, ""),
-        (typing.TypeVar("T"), None, ""),  # ty: ignore[invalid-legacy-type-variable]
+        (typing.TypeVar("T"), None, ""),
         (typing.ParamSpec("P"), None, ""),  # ty: ignore[invalid-paramspec]
         (type | None, None, ""),
         (tuple, None, ""),
@@ -265,12 +265,12 @@ from .validate_type import validate_type
         ),
         # Unknown
         (
-            tuple[*typing.TypeVarTuple("Ts")],  # mypy: ignore[misc]  # ty: ignore[invalid-legacy-type-variable]
+            tuple[*typing.TypeVarTuple("Ts")],  # mypy: ignore[misc]
             UnknownTypeError,
             snapshot("Unknown type `tuple[typing.Unpack[Ts]]`. Unknown type `Unpack[Ts]`."),
         ),
         (
-            tuple[typing.Unpack[typing.TypeVarTuple("Ts")]],  # mypy: ignore[misc]  # ty: ignore[invalid-legacy-type-variable]
+            tuple[typing.Unpack[typing.TypeVarTuple("Ts")]],  # mypy: ignore[misc]
             UnknownTypeError,
             snapshot("Unknown type `tuple[typing.Unpack[Ts]]`. Unknown type `Unpack[Ts]`."),
         ),
@@ -289,3 +289,15 @@ def test_validate_type(typ: Any, error_cls: type[Exception] | None, error_msg: s
             assert type(e.value.error) is error_cls
         else:
             assert type(e.value) is error_cls
+
+
+@pt.mark.typed
+def test_invalid_type_vars(subtests: pt.Subtests) -> None:
+    with subtests.test("bivariance"), pt.raises(ValueError):
+        T = TypeVar("T", contravariant=True, covariant=True)  # mypy: ignore[misc]  # ruff: ignore[type-bivariance, unused-variable]
+
+    with subtests.test("one constraint"), pt.raises(TypeError):
+        U = TypeVar("U", int)  # mypy: ignore[misc]  # ruff: ignore[unused-variable]  # ty: ignore[invalid-type-variable-constraints]
+
+    with subtests.test("constraints and bounds"), pt.raises(TypeError):
+        R = TypeVar("R", int, str, bound=object)  # mypy: ignore[misc]  # ruff: ignore[unused-variable]
