@@ -16,7 +16,7 @@ class UnknownType(WrappedType):
                 return True
             case "disallow":
                 return False
-            case _:
+            case "raise":
                 raise UnknownTypeError(self.python_type)
 
     @classmethod
