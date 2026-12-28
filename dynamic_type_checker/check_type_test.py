@@ -301,6 +301,8 @@ from .utils import TypeAnnotation
         (typing_extensions.TypeVar("T", bound=int), 3.5, False),
         (typing.TypeVar("T", bound=typing.TypeVar("U", bound=float)), 3.5, True),
         (typing.TypeVar("T", bound=typing.TypeVar("U", bound=float)), None, False),
+        (typing.TypeVar("T", bound=float, infer_variance=True), 3.5, True),
+        (typing.TypeVar("T", bound=float, infer_variance=True), None, False),
         (typing.TypeVar("T_co", bound=float, covariant=True), 2.0, True),
         (typing.TypeVar("T_co", bound=float, covariant=True), None, False),
         (typing.TypeVar("T_contra", bound=float, contravariant=True), 2.0, True),

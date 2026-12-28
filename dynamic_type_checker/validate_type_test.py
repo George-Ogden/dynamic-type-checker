@@ -322,7 +322,13 @@ def test_validate_type(typ: Any, error_cls: type[Exception] | None, error_msg: s
 @pt.mark.typed
 def test_invalid_type_vars(subtests: pt.Subtests) -> None:
     with subtests.test("bivariance"), pt.raises(ValueError):
-        T = TypeVar("T", contravariant=True, covariant=True)  # mypy: ignore[misc]  # ruff: ignore[type-bivariance, unused-variable]
+        T = TypeVar("T", contravariant=True, covariant=True)  # mypy: ignore[misc]  # ruff: ignore[type-bivariance,unused-variable]
+
+    with subtests.test("covariant and infer variance"), pt.raises(ValueError):
+        X = TypeVar("X", infer_variance=True, covariant=True)  # mypy: ignore[misc]  # ruff: ignore[type-name-incorrect-variance,unused-variable]
+
+    with subtests.test("contravariant and infer variance"), pt.raises(ValueError):
+        Y = TypeVar("Y", infer_variance=True, contravariant=True)  # mypy: ignore[misc]  # ruff: ignore[type-name-incorrect-variance,unused-variable]
 
     with subtests.test("one constraint"), pt.raises(TypeError):
         U = TypeVar("U", int)  # mypy: ignore[misc]  # ruff: ignore[unused-variable]  # ty: ignore[invalid-type-variable-constraints]
