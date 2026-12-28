@@ -11,15 +11,15 @@ from inline_snapshot import snapshot
 import pytest as pt
 import typing_extensions
 
-from .errors import UnknownTypeError
 from .errors.malformed_type import (
     CyclicTypeError,
     ExplicitlyDisallowedTypeError,
     InvalidLiteralValueError,
     MalformedTypeError,
     MissingTypeArgumentsError,
-    NestedMalformedTypeError,
 )
+from .errors.nested import _NestedError
+from .errors.unknown import UnknownTypeError
 from .test_utils import (
     BigMutuallyRecursiveTypeAlias3,
     InvalidLiteral,
@@ -242,6 +242,22 @@ from .validate_type import validate_type
                 "`tuple[tuple[tuple[...], ...], ...]` is not a valid type. `...` is not a valid type."
             ),
         ),
+        (
+            typing.Tuple[..., ...],  # ruff: ignore[non-pep585-annotation]
+            ExplicitlyDisallowedTypeError,
+            snapshot("`Tuple[..., ...]` is not a valid type. `...` is not a valid type."),
+        ),
+        # Unknown
+        (
+            tuple[*typing.TypeVarTuple("Ts")],  # mypy: ignore[misc]  # ty: ignore[invalid-legacy-type-variable]
+            UnknownTypeError,
+            snapshot("Unknown type `tuple[typing.Unpack[Ts]]`. Unknown type `Unpack[Ts]`."),
+        ),
+        (
+            tuple[typing.Unpack[typing.TypeVarTuple("Ts")]],  # mypy: ignore[misc]  # ty: ignore[invalid-legacy-type-variable]
+            UnknownTypeError,
+            snapshot("Unknown type `tuple[typing.Unpack[Ts]]`. Unknown type `Unpack[Ts]`."),
+        ),
     ],
 )
 def test_validate_type(typ: Any, error_cls: type[Exception] | None, error_msg: str) -> None:
@@ -250,10 +266,10 @@ def test_validate_type(typ: Any, error_cls: type[Exception] | None, error_msg: s
         with contextlib.suppress(UnknownTypeError):
             validate_type(typ)
     else:
-        with pt.raises(MalformedTypeError) as e:
+        with pt.raises((MalformedTypeError, UnknownTypeError)) as e:
             validate_type(typ)
         assert replace_id(str(e.value)) == error_msg
-        if isinstance(e.value, NestedMalformedTypeError):
+        if isinstance(e.value, _NestedError):
             assert type(e.value.error) is error_cls
         else:
             assert type(e.value) is error_cls

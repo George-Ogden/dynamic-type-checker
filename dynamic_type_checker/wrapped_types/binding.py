@@ -119,4 +119,4 @@ class OverloadedFunctionBinding(CallableBinding):
             except FunctionReturnTypeCheckingError as e:
                 raise OverloadReturnTypeCheckingError.from_function_error(
                     e, self.overload_binding.overload_display_index
-                ) from e
+                ) from None

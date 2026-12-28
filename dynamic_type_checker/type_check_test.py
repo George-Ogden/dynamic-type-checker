@@ -10,7 +10,6 @@ from inline_snapshot import snapshot
 import pytest as pt
 from utils.test_utils import check_for_errors
 
-from .errors import UnknownTypeError
 from .errors.function_checking import (
     FunctionArgumentsTypeCheckingError,
     FunctionBindingError,
@@ -29,6 +28,7 @@ from .errors.function_checking import (
     OverloadTypeCheckingAuxiliaryError,
     OverloadTypeCheckingError,
 )
+from .errors.unknown import NestedUnknownTypeError
 from .test_utils import (
     CallableClass,
     binary_overloaded_function,
@@ -752,13 +752,18 @@ def test_type_check_function(
             7,
         ),
         # Unknown types
-        (unknown_return_type_function, ((), {}), dict(validate_return=True), UnknownTypeError),
+        (
+            unknown_return_type_function,
+            ((), {}),
+            dict(validate_return=True),
+            NestedUnknownTypeError,
+        ),
         (unknown_return_type_function, ((), {}), dict(validate_return=False), ""),
         (
             unknown_argument_type_function,
             (("yes",), {}),
             dict(validate_arguments=True),
-            UnknownTypeError,
+            NestedUnknownTypeError,
         ),
         (unknown_argument_type_function, (("yes",), {}), dict(validate_arguments=False), ""),
         # Overload errors

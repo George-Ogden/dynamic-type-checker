@@ -37,7 +37,7 @@ class OverloadedSignature:
         except FunctionDefaultArgumentsTypeCheckingError as e:
             raise OverloadDefaultArgumentsTypeCheckingError.from_function_error(
                 e, self.display_index
-            ) from e
+            ) from None
 
 
 @attrs.frozen(slots=True)

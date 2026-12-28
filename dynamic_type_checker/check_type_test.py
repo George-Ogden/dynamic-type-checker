@@ -11,7 +11,7 @@ from typing_extensions import TypeForm
 
 from .check_type import check_type
 from .config import CONFIG, UnknownTypeBehavior
-from .errors import UnknownTypeError
+from .errors.unknown import NestedUnknownTypeError
 from .test_utils import (
     AClassAlias,
     Bull,
@@ -226,7 +226,7 @@ def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:
 @pt.mark.parametrize(
     "typ, behavior, obj, succeeds",
     [
-        (typing.LiteralString, "raise", "", UnknownTypeError),
+        (typing.LiteralString, "raise", "", NestedUnknownTypeError),
         (typing.LiteralString, "allow", "", True),
         (typing.LiteralString, "disallow", "", False),
     ],

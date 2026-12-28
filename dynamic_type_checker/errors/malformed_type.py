@@ -4,23 +4,13 @@ from typing import Any, TypeAliasType
 
 from ..utils import TypeAnnotation, quote_type, quote_value
 from .base import DynamicTypeCheckingError
+from .nested import _NestedError, _UnnestedError
 
 
-class MalformedTypeError(DynamicTypeCheckingError):
-    def __init__(self, annotation: TypeAnnotation) -> None:
-        self.annotation = annotation
-
-    @classmethod
-    def requires_arguments_msg(cls, typ: TypeAnnotation) -> str:
-        return f"{quote_type(typ)} requires type arguments."
+class MalformedTypeError(_UnnestedError, DynamicTypeCheckingError): ...
 
 
-class NestedMalformedTypeError(MalformedTypeError):
-    def __init__(self, annotation: TypeAnnotation, nested_error: MalformedTypeError) -> None:
-        super().__init__(annotation)
-        assert not isinstance(nested_error, NestedMalformedTypeError)
-        self.error = nested_error
-
+class NestedMalformedTypeError(_NestedError[MalformedTypeError], MalformedTypeError):
     def __str__(self) -> str:
         if (
             isinstance(self.error, ExplicitlyDisallowedTypeError)
@@ -28,6 +18,9 @@ class NestedMalformedTypeError(MalformedTypeError):
         ):
             return str(self.error)
         return f"{quote_type(self.annotation)} is not a valid type. {self.error}"
+
+
+MalformedTypeError.nested_error = NestedMalformedTypeError
 
 
 class MissingTypeArgumentsError(MalformedTypeError):
