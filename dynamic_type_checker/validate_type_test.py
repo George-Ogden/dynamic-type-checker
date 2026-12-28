@@ -274,6 +274,34 @@ from .validate_type import validate_type
             UnknownTypeError,
             snapshot("Unknown type `tuple[typing.Unpack[Ts]]`. Unknown type `Unpack[Ts]`."),
         ),
+        (
+            typing.ParamSpec("P"),  # ty: ignore[invalid-paramspec]
+            UnknownTypeError,
+            snapshot("Unknown type `~P`."),
+        ),
+        (
+            typing.ParamSpecArgs(typing.ParamSpec("P")),  # ty: ignore[invalid-paramspec]
+            UnknownTypeError,
+            snapshot("Unknown type `P.args`."),
+        ),
+        (
+            typing.ParamSpecKwargs(typing.ParamSpec("P")),  # ty: ignore[invalid-paramspec]
+            UnknownTypeError,
+            snapshot("Unknown type `P.kwargs`."),
+        ),
+        (typing.TypeVarTuple("Ts"), UnknownTypeError, snapshot("Unknown type `Ts`.")),
+        (
+            typing.Unpack[typing.TypeVarTuple("Ts")],
+            UnknownTypeError,
+            snapshot("Unknown type `Unpack[Ts]`."),
+        ),
+        (
+            typing.Concatenate[
+                typing.ParamSpec("P"), typing.ParamSpec("Q")  # ty: ignore[invalid-paramspec]
+            ],
+            UnknownTypeError,
+            snapshot("Unknown type `Concatenate[~P, ~Q]`."),
+        ),
     ],
 )
 def test_validate_type(typ: Any, error_cls: type[Exception] | None, error_msg: str) -> None:
