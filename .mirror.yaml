@@ -22,3 +22,7 @@ repos:
       - mypy.ini
       - pytest.ini
       - ruff.toml
+
+  - source: https://github.com/licensezero/parity-public-license
+    files:
+      - LICENSE.md

@@ -19,3 +19,7 @@
   - tombi.toml
   - version.txt
   source: https://github.com/George-Ogden/mirror-config
+- commit: ee17a0cbc15370ae4d79f9924358424938a808ce
+  files:
+  - LICENSE.md
+  source: https://github.com/licensezero/parity-public-license
