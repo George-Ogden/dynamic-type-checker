@@ -171,62 +171,38 @@ from .validate_type import validate_type
         (tuple, None, ""),
         (typing.ForwardRef("CustomTypeHint"), None, ""),
         # Disallowed types
-        (
-            (),
-            ExplicitlyDisallowedTypeError,
-            snapshot("`()` is not a valid type. `()` may not be used as a type annotation."),
-        ),
+        ((), ExplicitlyDisallowedTypeError, snapshot("`()` is not a valid type.")),
         (
             (int, str),
             ExplicitlyDisallowedTypeError,
-            snapshot(
-                "`(<class 'int'>, <class 'str'>)` is not a valid type. `(<class 'int'>, <class 'str'>)` may not be used as a type annotation."
-            ),
+            snapshot("`(<class 'int'>, <class 'str'>)` is not a valid type."),
         ),
         (
             typing.get_args,
             ExplicitlyDisallowedTypeError,
-            snapshot(
-                "`<function get_args at [ID]>` is not a valid type. `<function get_args at [ID]>` may not be used as a type annotation."
-            ),
+            snapshot("`<function get_args at [ID]>` is not a valid type."),
         ),
         (
             typing.TYPE_CHECKING,
             ExplicitlyDisallowedTypeError,
-            snapshot("`False` is not a valid type. `False` may not be used as a type annotation."),
+            snapshot("`False` is not a valid type."),
         ),
-        (
-            ...,
-            ExplicitlyDisallowedTypeError,
-            snapshot("`...` is not a valid type. `...` may not be used as a type annotation."),
-        ),
-        (
-            {"set"},
-            ExplicitlyDisallowedTypeError,
-            snapshot(
-                "`{'set'}` is not a valid type. `{'set'}` may not be used as a type annotation."
-            ),
-        ),
+        (..., ExplicitlyDisallowedTypeError, snapshot("`...` is not a valid type.")),
+        ({"set"}, ExplicitlyDisallowedTypeError, snapshot("`{'set'}` is not a valid type.")),
         (
             lambda: None,
             ExplicitlyDisallowedTypeError,
-            snapshot(
-                "`<function <lambda> at [ID]>` is not a valid type. `<function <lambda> at [ID]>` may not be used as a type annotation."
-            ),
+            snapshot("`<function <lambda> at [ID]>` is not a valid type."),
         ),
         (
             typing_extensions.get_annotations,
             ExplicitlyDisallowedTypeError,
-            snapshot(
-                "`<function get_annotations at [ID]>` is not a valid type. `<function get_annotations at [ID]>` may not be used as a type annotation."
-            ),
+            snapshot("`<function get_annotations at [ID]>` is not a valid type."),
         ),
         (
             typing.Union[..., int],
             ExplicitlyDisallowedTypeError,
-            snapshot(
-                "`Union[..., int]` is not a valid type. `...` may not be used as a type annotation."
-            ),
+            snapshot("`Union[..., int]` is not a valid type. `...` is not a valid type."),
         ),
     ],
 )

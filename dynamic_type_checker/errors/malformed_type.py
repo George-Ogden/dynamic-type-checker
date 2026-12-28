@@ -22,6 +22,11 @@ class NestedMalformedTypeError(MalformedTypeError):
         self.error = nested_error
 
     def __str__(self) -> str:
+        if (
+            isinstance(self.error, ExplicitlyDisallowedTypeError)
+            and self.error.annotation is self.annotation
+        ):
+            return str(self.error)
         return f"{quote_type(self.annotation)} is not a valid type. {self.error}"
 
 
@@ -67,4 +72,4 @@ class ExplicitlyDisallowedTypeError(MalformedTypeError):
         super().__init__(annotation)
 
     def __str__(self) -> str:
-        return f"{quote_type(self.annotation)} may not be used as a type annotation."
+        return f"{quote_type(self.annotation)} is not a valid type."
