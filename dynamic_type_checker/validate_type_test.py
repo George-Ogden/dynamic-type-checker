@@ -206,7 +206,7 @@ from .validate_type import validate_type
         ),
         # Tuple types
         (
-            tuple[..., ..., ...],
+            tuple[..., ..., ...],  # mypy: ignore[misc]
             ExplicitlyDisallowedTypeError,
             snapshot("`tuple[..., ..., ...]` is not a valid type. `...` is not a valid type."),
         ),
@@ -214,6 +214,33 @@ from .validate_type import validate_type
             tuple[(), (), ()],  # mypy: ignore[misc]
             ExplicitlyDisallowedTypeError,
             snapshot("`tuple[(), (), ()]` is not a valid type. `()` is not a valid type."),
+        ),
+        (
+            tuple[..., ...],  # mypy: ignore[misc]
+            ExplicitlyDisallowedTypeError,
+            snapshot("`tuple[..., ...]` is not a valid type. `...` is not a valid type."),
+        ),
+        (
+            tuple[(), ...],  # mypy: ignore[misc]
+            ExplicitlyDisallowedTypeError,
+            snapshot("`tuple[(), ...]` is not a valid type. `()` is not a valid type."),
+        ),
+        (
+            tuple[int, int, ...],  # mypy: ignore[misc]
+            ExplicitlyDisallowedTypeError,
+            snapshot("`tuple[int, int, ...]` is not a valid type. `...` is not a valid type."),
+        ),
+        (
+            tuple[int, ..., int],  # mypy: ignore[misc]
+            ExplicitlyDisallowedTypeError,
+            snapshot("`tuple[int, ..., int]` is not a valid type. `...` is not a valid type."),
+        ),
+        (
+            tuple[tuple[tuple[...], ...], ...],  # mypy: ignore[misc]
+            ExplicitlyDisallowedTypeError,
+            snapshot(
+                "`tuple[tuple[tuple[...], ...], ...]` is not a valid type. `...` is not a valid type."
+            ),
         ),
     ],
 )

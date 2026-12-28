@@ -206,6 +206,15 @@ from .utils import TypeAnnotation
         (typing.Tuple[typing.Literal[0], typing.Literal[1]], (1, 0), False),  # ruff: ignore[non-pep585-annotation]
         (tuple[typing.Literal[0], typing.Literal[1]], [0, 1], False),
         (tuple[int, int, int], {0, 1, 2}, False),
+        (tuple[int, ...], (0, 1, 2), True),
+        (tuple[int, ...], (0,), True),
+        (tuple[int, ...], (), True),
+        (typing.Tuple[int, ...], (0,), True),  # ruff: ignore[non-pep585-annotation]
+        (typing.Tuple[int, ...], (None,), False),  # ruff: ignore[non-pep585-annotation]
+        (tuple[int, ...], (0, 1, 2, 3.0), False),
+        (tuple[int, ...], {0, 1, 2}, False),
+        (tuple[tuple[str, ...], ...], ((), ("1",), ("2", "3")), True),
+        (tuple[tuple[str, ...], ...], ((), ("1",), "2"), False),
     ],
 )
 def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:

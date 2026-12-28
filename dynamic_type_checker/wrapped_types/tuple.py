@@ -12,7 +12,25 @@ from .wrapped import WrappedType
 class TupleType(WrappedType):
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
-        return HeterogeneousTupleType.from_annotation(annotation)  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+        return HomogeneousTupleType.from_annotation(
+            annotation
+        ) or HeterogeneousTupleType.from_annotation(annotation)  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+
+@attrs.frozen(slots=True, repr=True, str=False)
+class HomogeneousTupleType(WrappedType):
+    inner: WrappedType
+
+    def check(self, obj: object) -> bool:
+        return isinstance(obj, tuple) and all(self.inner.check(item) for item in obj)
+
+    @classmethod
+    def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
+        if is_in(typing.get_origin(annotation), (tuple, typing.Tuple)):  # ruff: ignore[non-pep585-annotation]
+            args = typing.get_args(annotation)
+            if len(args) == 2 and args[1] is Ellipsis:
+                return cls(annotation, WrappedType.validate(args[0]))
+        return None
 
 
 @attrs.frozen(slots=True, repr=True, str=False)
