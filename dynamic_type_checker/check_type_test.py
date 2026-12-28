@@ -190,6 +190,7 @@ from .utils import TypeAnnotation
         (ZeroOrOneUnion, 2, False),
         (DiamondType, 3, True),
         (DiamondType, "hi", False),
+        # tuple types
     ],
 )
 def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:
@@ -204,12 +205,6 @@ def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:
         (typing.LiteralString, "raise", "", UnknownTypeError),
         (typing.LiteralString, "allow", "", True),
         (typing.LiteralString, "disallow", "", False),
-        (
-            typing.LiteralString,
-            "not an option",  # mypy: ignore[arg-type]
-            "",
-            UnknownTypeError,
-        ),
     ],
 )
 def test_unknown_type_behaviors(
@@ -226,3 +221,10 @@ def test_unknown_type_behaviors(
             with pt.raises(error_type) as e:
                 assert check_type(typ, obj)
             assert type(e.value) is error_type
+
+
+def test_unknown_type_behavior_disallowed() -> None:
+    behavior = CONFIG.unknown_type_behavior
+    with pt.raises(ValueError):
+        CONFIG.unknown_type_behavior = "not an option"  # mypy: ignore[assignment]  # ty: ignore[invalid-assignment]
+    assert CONFIG.unknown_type_behavior == behavior
