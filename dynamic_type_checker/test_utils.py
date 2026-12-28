@@ -213,6 +213,34 @@ def unknown_argument_type_function(_: LiteralString, /) -> str:
     return ""
 
 
+def misused_string_or_bytes[B: (str, bytes)](x: B, y: B) -> B:
+    return str(x) + str(y)  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+
+def none_bound[N: None](x: N) -> N:
+    return x
+
+
+def no_constraints[T: ()](x: T) -> T:  # ty: ignore[invalid-type-variable-constraints]
+    return x
+
+
+def single_constraint[T: (int,)](x: T) -> T:  # ty: ignore[invalid-type-variable-constraints]
+    return x
+
+
+def tuple_bound[T: type](x: tuple[T, T, Any], /) -> T:
+    return x[2]
+
+
+class ScopedTypeVariables[T: int]:
+    def foo[U](self, x: U) -> T:
+        return x  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+    def bar[**P](self, f: P) -> T:
+        raise NotImplementedError()
+
+
 class CallableClass:
     def __call__(self, x: int) -> int:
         return x

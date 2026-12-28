@@ -37,7 +37,7 @@ class BoundTypeVarType(WrappedType):
 
 @attrs.frozen(slots=True, repr=True, str=False)
 class ConstrainedTypeVarType(WrappedType):
-    constraints: tuple[WrappedType, ...] = field(converter=tuple, validator=validators.min_len(2))
+    constraints: tuple[WrappedType, ...] = field(converter=tuple, validator=validators.min_len(1))
 
     def check(self, obj: object) -> bool:
         return UnionType(

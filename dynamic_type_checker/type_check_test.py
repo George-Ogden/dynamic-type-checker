@@ -28,16 +28,21 @@ from .errors.function_checking import (
     OverloadTypeCheckingAuxiliaryError,
     OverloadTypeCheckingError,
 )
+from .errors.malformed_type import NestedMalformedTypeError
 from .errors.unknown import NestedUnknownTypeError
 from .test_utils import (
     CallableClass,
+    ScopedTypeVariables,
     binary_overloaded_function,
     fully_mixed_function,
     incorrect_default_argument_function,
     incorrect_default_arguments_function,
     invalid_return_type_function_with_args,
     keyword_arg_fn,
+    misused_string_or_bytes,
     no_argument_function,
+    no_constraints,
+    none_bound,
     one_overload_function,
     overloaded_function_with_incorrect_default_argument,
     overloaded_function_with_multiple_incorrect_default_arguments,
@@ -46,6 +51,8 @@ from .test_utils import (
     positional_keyword_arg_fn,
     positional_only_arg_fn,
     replace_id,
+    single_constraint,
+    tuple_bound,
     type_error_function,
     unknown_argument_type_function,
     unknown_return_type_function,
@@ -656,6 +663,22 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             ((0, False), {}),
             OverloadReturnTypeCheckingError(InvalidReturnValue._from_annotation(Literal[1], 0), 2),
         ),
+        # Type variables
+        (misused_string_or_bytes, (("x", "y"), {}), "xy"),
+        (misused_string_or_bytes, (("x", b"y"), {}), "xb'y'"),
+        (misused_string_or_bytes, ((b"x", "y"), {}), "b'x'y"),
+        (misused_string_or_bytes, ((b"x", b"y"), {}), "b'x'b'y'"),
+        (misused_string_or_bytes, ((None, b"y"), {}), FunctionArgumentsTypeCheckingError),
+        (none_bound, ((None,), {}), None),
+        (none_bound, ((10,), {}), 10),
+        (no_constraints, ((15,), {}), NestedMalformedTypeError),
+        (single_constraint, ((10,), {}), 10),
+        (single_constraint, ((10.5,), {}), FunctionArgumentsTypeCheckingError),
+        (tuple_bound, (((int, int, str),), {}), str),
+        (tuple_bound, (((int, int, "no"),), {}), FunctionReturnTypeCheckingError),
+        (ScopedTypeVariables.foo, ((None, 2), {}), 2),
+        (ScopedTypeVariables.foo, ((None, "2"), {}), FunctionReturnTypeCheckingError),
+        (ScopedTypeVariables.bar, ((None, lambda: None), {}), NestedUnknownTypeError),
     ],
 )
 def test_type_check_function(
