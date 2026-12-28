@@ -191,6 +191,21 @@ from .utils import TypeAnnotation
         (DiamondType, 3, True),
         (DiamondType, "hi", False),
         # tuple types
+        (tuple[()], (), True),
+        (tuple[()], ((),), False),
+        (tuple[int], (1,), True),
+        (tuple[int], (1, 2), False),
+        (tuple[int, str], (1, "2"), True),
+        (tuple[int, str], ("2", 1), False),
+        (tuple[int, str], (2, 1), False),
+        (tuple[int, str], ("2", "1"), False),
+        (tuple[tuple[()], int | None, tuple[()]], ((), None, ()), True),
+        (tuple[tuple[()], int | None, tuple[()]], ((), 1, ()), True),
+        (tuple[tuple[()], int | None, tuple[()]], (None, 1, ()), False),
+        (typing.Tuple[typing.Literal[0], typing.Literal[1]], (0, 1), True),  # ruff: ignore[non-pep585-annotation]
+        (typing.Tuple[typing.Literal[0], typing.Literal[1]], (1, 0), False),  # ruff: ignore[non-pep585-annotation]
+        (tuple[typing.Literal[0], typing.Literal[1]], [0, 1], False),
+        (tuple[int, int, int], {0, 1, 2}, False),
     ],
 )
 def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:

@@ -204,6 +204,17 @@ from .validate_type import validate_type
             ExplicitlyDisallowedTypeError,
             snapshot("`Union[..., int]` is not a valid type. `...` is not a valid type."),
         ),
+        # Tuple types
+        (
+            tuple[..., ..., ...],
+            ExplicitlyDisallowedTypeError,
+            snapshot("`tuple[..., ..., ...]` is not a valid type. `...` is not a valid type."),
+        ),
+        (
+            tuple[(), (), ()],  # mypy: ignore[misc]
+            ExplicitlyDisallowedTypeError,
+            snapshot("`tuple[(), (), ()]` is not a valid type. `()` is not a valid type."),
+        ),
     ],
 )
 def test_validate_type(typ: Any, error_cls: type[Exception] | None, error_msg: str) -> None:

@@ -2,8 +2,8 @@ import types
 import typing
 from typing import Self
 
-from attr import field
 import attrs
+from attrs import field
 
 from ..errors.malformed_type import MissingTypeArgumentsError
 from ..utils import TypeAnnotation, is_in
