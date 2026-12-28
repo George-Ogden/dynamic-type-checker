@@ -44,6 +44,7 @@ class HeterogeneousTupleType(WrappedType):
         return (
             isinstance(obj, tuple)
             and len(obj) == len(self)
+            and (type(obj) is tuple or self.check(tuple(obj)))
             and all(typ.check(obj[i]) for i, typ in enumerate(self.types))
         )
 

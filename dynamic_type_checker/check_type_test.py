@@ -264,7 +264,7 @@ from .utils import TypeAnnotation
         (tuple[str, ...], NamedNumber("e", typing.cast(float, "10")), True),
         (tuple[str, ...], DuckTuple(), True),
         (TypeForm(tuple[typing.Literal["duck"], ...]), DuckTuple(), True),
-        (tuple[str, str, str, str], DuckTuple(), True),
+        (tuple[str, str, str, str], DuckTuple(), False),
         (tuple[str, str, str], DuckTuple(), False),
         pt.param(
             TypeForm(tuple[typing.Literal["do"], ...]), DuckTuple(), False, marks=pt.mark.xfail
@@ -272,12 +272,7 @@ from .utils import TypeAnnotation
         (tuple, LyingTuple((1, 2, 3)), True),
         (tuple[int, ...], LyingTuple((1, 2, 3)), True),
         (tuple[int, int, int], LyingTuple((1, 2, 3)), False),
-        pt.param(
-            tuple[int, int, int, int],
-            LyingTuple((1, 2, 3)),
-            False,
-            marks=pt.mark.xfail(raises=IndexError),
-        ),
+        (tuple[int, int, int, int], LyingTuple((1, 2, 3)), False),
         pt.param(
             RecursiveNamedTuple,
             RecursiveNamedTuple("oops"),  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
