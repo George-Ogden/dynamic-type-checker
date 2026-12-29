@@ -1,4 +1,5 @@
 import inspect
+import sys
 import types
 from typing import Self
 
@@ -32,8 +33,16 @@ class Signature(CallableType):
         ignore_return: bool = False,
     ) -> Self:
         assert isinstance(f, types.FunctionType)
+        if sys.version_info >= (3, 14):
+            import annotationlib
+
+            python_signature = inspect.signature(
+                f, annotation_format=annotationlib.Format.FORWARDREF
+            )
+        else:
+            python_signature = inspect.signature(f)
         return cls.from_signature(
-            signature=inspect.signature(f),
+            signature=python_signature,
             ignore_parameters=ignore_parameters,
             ignore_return=ignore_return,
         )
