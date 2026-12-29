@@ -52,12 +52,17 @@ class DynamicTypeCheckingLoader(SourceFileLoader):
             module = data
         else:
             source = data if isinstance(data, str) else decode_source(data)
-            module = ast.parse(source, filename, "exec")
+            module = (
+                ast.parse(source, filename, "exec", module=fullname)  # mypy: ignore[call-overload]
+                if sys.version_info >= (3, 15)
+                else ast.parse(source, filename, "exec")
+            )
 
         transformer = DynamicTypeCheckerRewriter()
         tree = transformer.visit(module)
         ast.fix_missing_locations(tree)
-
+        if sys.version_info >= (3, 15):
+            return compile(tree, filename, "exec", 0, dont_inherit=True, module=fullname)
         return compile(tree, filename, "exec", 0, dont_inherit=True)
 
     def get_code(self, fullname: str) -> CodeType | None:
