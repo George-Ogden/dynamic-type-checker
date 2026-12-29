@@ -11,8 +11,8 @@ from inline_snapshot import snapshot
 import pytest as pt
 import typing_extensions
 
+from .errors.cyclic_type import CyclicTypeError
 from .errors.malformed_type import (
-    CyclicTypeError,
     ExplicitlyDisallowedTypeError,
     InvalidLiteralValueError,
     MalformedTypeError,
@@ -171,6 +171,13 @@ from .validate_type import validate_type
             CyclicTypeError,
             snapshot(
                 "`InvalidTuple` is not a valid type. The type alias `RecursiveTypeAlias` is defined in terms of itself."
+            ),
+        ),
+        (
+            tuple[RecursiveUnionType],
+            CyclicTypeError,
+            snapshot(
+                "`tuple[RecursiveUnionType]` is not a valid type. The type alias `RecursiveUnionType` is defined in terms of itself."
             ),
         ),
         # Allowed types

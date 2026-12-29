@@ -8,8 +8,9 @@ from typing import Self
 import attrs
 from attrs import field
 
+from ..errors.cyclic_type import prevent_cycles
 from ..errors.malformed_type import InvalidLiteralValueError, MissingTypeArgumentsError
-from ..utils import TypeAnnotation, prevent_cycles
+from ..utils import TypeAnnotation
 from .wrapped import WrappedType
 
 type LiteralValueBound = int | bool | str | bytes | enum.Enum | None

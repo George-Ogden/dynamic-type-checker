@@ -1,9 +1,9 @@
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Iterator
 from inspect import formatannotation
 import itertools
 import types
 import typing
-from typing import Any, TypeGuard, overload
+from typing import Any, TypeGuard
 
 import attrs
 from attrs import field
@@ -64,51 +64,6 @@ def format_value(value: object, /) -> str:
 
 def quote_value(value: object, /) -> str:
     return quote(format_value(value))
-
-
-class prevent_cycles[*P, R]:  # ruff: ignore[non-camel-case-class-name]
-    def __init__(self, f: Callable[[*P, TypeAnnotation], R], /) -> None:
-        self._f = f
-        self._history: list[TypeAnnotation] = []
-
-    @overload
-    def __call__(self, *args: *tuple[*P, TypeAnnotation]) -> R: ...
-
-    @overload
-    def __call__(self, annotation: TypeAnnotation) -> R:
-        # This overload is wrong, but mypy can't handle the original signature with @classvar.
-        # The pattern is so common and don't want to mypy-ignore every call site.
-        ...
-
-    def __call__(self, *args: *tuple[*P, TypeAnnotation]) -> R:  # mypy: ignore[misc]
-        *_, annotation = args
-        self._validate_cycle_free(annotation)
-        self._history.append(annotation)
-        try:
-            return self._f(*args)
-        finally:
-            last_annotation = self._history.pop()
-            assert last_annotation is annotation
-
-    def _validate_cycle_free(self, annotation: TypeAnnotation) -> None:
-        cycle = tuple(self._find_cycle(annotation))
-        if cycle:
-            from .errors.malformed_type import CyclicTypeError
-
-            raise CyclicTypeError(annotation, cycle)
-
-    def _find_cycle(self, annotation: TypeAnnotation) -> Generator[TypeAnnotation]:
-        """Find a cycle with the current annotation and any other type aliases."""
-        history = iter(self._history)
-        for item in history:
-            if item is annotation:
-                yield item
-                break
-        else:
-            return
-        for item in history:
-            if isinstance(item, typing.TypeAliasType):
-                yield item
 
 
 _Missing = sentinel("_Missing")

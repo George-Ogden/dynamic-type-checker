@@ -2,6 +2,7 @@ import typing
 from typing import Self
 
 import attrs
+import typing_extensions
 
 from ..utils import TypeAnnotation
 from .wrapped import WrappedType
@@ -16,6 +17,6 @@ class TypeAliasType(WrappedType):
 
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
-        if isinstance(annotation, typing.TypeAliasType):
+        if isinstance(annotation, (typing.TypeAliasType, typing_extensions.TypeAliasType)):
             return cls(annotation, WrappedType.validate(annotation.__value__))
         return None

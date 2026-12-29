@@ -233,6 +233,14 @@ def tuple_bound[T: type](x: tuple[T, T, Any], /) -> T:
     return x[2]
 
 
+def self_bounded[T: T](x: T, /) -> T:  # mypy: ignore[name-defined]  # ty: ignore[invalid-type-variable-bound]
+    return x
+
+
+def double_bounded[T: U, U: T](x: tuple[T, U], /) -> T:  # mypy: ignore[name-defined]# ty: ignore[invalid-type-variable-bound]
+    return x[0]
+
+
 class ScopedTypeVariables[T: int]:
     def foo[U](self, x: U) -> T:
         return x  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]

@@ -2,6 +2,7 @@ from collections.abc import Callable
 import functools
 import inspect
 from inspect import Parameter
+import types
 import typing
 from typing import Any, Literal, overload
 
@@ -10,6 +11,7 @@ from inline_snapshot import snapshot
 import pytest as pt
 from utils.test_utils import check_for_errors
 
+from .errors import DynamicTypeCheckingError
 from .errors.function_checking import (
     FunctionArgumentsTypeCheckingError,
     FunctionBindingError,
@@ -34,6 +36,7 @@ from .test_utils import (
     CallableClass,
     ScopedTypeVariables,
     binary_overloaded_function,
+    double_bounded,
     fully_mixed_function,
     incorrect_default_argument_function,
     incorrect_default_arguments_function,
@@ -51,6 +54,7 @@ from .test_utils import (
     positional_keyword_arg_fn,
     positional_only_arg_fn,
     replace_id,
+    self_bounded,
     single_constraint,
     tuple_bound,
     type_error_function,
@@ -679,6 +683,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (ScopedTypeVariables.foo, ((None, 2), {}), 2),
         (ScopedTypeVariables.foo, ((None, "2"), {}), FunctionReturnTypeCheckingError),
         (ScopedTypeVariables.bar, ((None, lambda: None), {}), NestedUnknownTypeError),
+        (self_bounded, ((None,), {}), NestedMalformedTypeError),
+        (double_bounded, ((None,), {}), NestedMalformedTypeError),
     ],
 )
 def test_type_check_function(
@@ -1093,6 +1099,14 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
             bar(3)
 
         assert type(e.value.error) == OverloadReturnTypeCheckingError
+
+
+def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
+    try:
+        type_check(function)
+    except DynamicTypeCheckingError as e:
+        return e
+    raise AssertionError("unreachable")
 
 
 @pt.mark.parametrize(
@@ -1570,11 +1584,19 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
                 "No overload matched `one_overload_function(2.0)`↩ The overloads are↩ 1. `one_overload_function(x: int) -> int`"
             ),
         ),
+        (
+            generate_error(self_bounded),  # mypy: ignore[arg-type]
+            snapshot("`T` is not a valid type. The type alias `T` is defined in terms of itself."),
+        ),
+        (
+            generate_error(double_bounded),  # mypy: ignore[arg-type]
+            snapshot(
+                "`tuple[T, U]` is not a valid type. The types `T` and `U` are defined in terms of each other."
+            ),
+        ),
     ],
 )
-def test_check_function_error_msg(
-    error: FunctionTypeCheckingError | FunctionTypeCheckingAuxiliaryError, error_msg: str
-) -> None:
+def test_check_function_error_msg(error: DynamicTypeCheckingError, error_msg: str) -> None:
     assert str(error).replace("\n", "↩ ") == error_msg
 
 
