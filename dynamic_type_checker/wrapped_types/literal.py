@@ -9,7 +9,7 @@ import attrs
 from attrs import field
 
 from ..errors.malformed_type import InvalidLiteralValueError, MissingTypeArgumentsError
-from ..utils import TypeAnnotation
+from ..utils import TypeAnnotation, prevent_cycles
 from .wrapped import WrappedType
 
 type LiteralValueBound = int | bool | str | bytes | enum.Enum | None
@@ -28,12 +28,15 @@ class LiteralValue[T: LiteralValueBound]:
 
     @classmethod
     def from_annotations(cls, annotations: tuple[TypeAnnotation, ...]) -> Iterable[Self]:
-        return itertools.chain.from_iterable(
-            cls.from_annotation(annotation) for annotation in annotations
+        return tuple(
+            itertools.chain.from_iterable(
+                cls.from_annotation(annotation) for annotation in annotations
+            )
         )
 
     @classmethod
-    def from_annotation(cls, annotation: TypeAnnotation) -> Iterable[Self]:
+    @prevent_cycles
+    def from_annotation(cls, annotation: TypeAnnotation, /) -> Iterable[Self]:
         if isinstance(annotation, typing.TypeAliasType):
             return cls.from_annotation(annotation.__value__)
         if typing.get_origin(annotation) is typing.Literal:

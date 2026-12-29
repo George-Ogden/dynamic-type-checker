@@ -1,6 +1,6 @@
 from collections.abc import Collection, Iterable
 import typing
-from typing import Any, TypeAliasType
+from typing import Any
 
 from ..utils import TypeAnnotation, quote_type, quote_value
 from .base import DynamicTypeCheckingError
@@ -29,7 +29,7 @@ class MissingTypeArgumentsError(MalformedTypeError):
 
 
 class CyclicTypeError(MalformedTypeError):
-    def __init__(self, typ: TypeAnnotation, cycle: Collection[TypeAliasType]) -> None:
+    def __init__(self, typ: TypeAnnotation, cycle: Collection[TypeAnnotation]) -> None:
         self.cycle = cycle
         assert len(self.cycle) > 0
 
@@ -44,10 +44,10 @@ class CyclicTypeError(MalformedTypeError):
         return f"The type alias {quote_type(typ)} is defined in terms of itself."
 
     def _mutually_recursive_aliases_msg(self) -> str:
-        return f"The types {self.list_aliases(self.cycle)} are defined in terms of each other."
+        return f"The types {self.list_types(self.cycle)} are defined in terms of each other."
 
     @classmethod
-    def list_aliases(cls, aliases: Iterable[TypeAliasType]) -> str:
+    def list_types(cls, aliases: Iterable[TypeAnnotation]) -> str:
         [*first_types, last_type] = aliases
         return f"{str.join(', ', map(quote_type, first_types))} and {quote_type(last_type)}"
 

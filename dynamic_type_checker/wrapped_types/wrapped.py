@@ -6,7 +6,7 @@ from typing import ClassVar, Self
 import attrs
 
 from ..errors.nested import _NestedError, _UnnestedError
-from ..utils import TypeAnnotation, format_type
+from ..utils import TypeAnnotation, format_type, prevent_cycles
 
 
 @attrs.frozen(slots=True, repr=True)
@@ -33,7 +33,8 @@ class WrappedType(abc.ABC):
         raise NotImplementedError()
 
     @classmethod
-    def validate(cls, annotation: TypeAnnotation) -> WrappedType:
+    @prevent_cycles
+    def validate(cls, annotation: TypeAnnotation, /) -> WrappedType:
         """
         Convert an annotation into a known type.
 
