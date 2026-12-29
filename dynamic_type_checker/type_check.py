@@ -5,8 +5,7 @@ import typing
 from typing import Any, Protocol, overload
 import warnings
 
-from .errors import FunctionTypeCheckingError
-from .utils import FunctionArguments, _Missing, quote_value
+from .utils import _Missing, quote_value
 from .warnings import DisabledTypeCheckingWarning
 from .wrapped_types.callable import CallableType
 
@@ -74,39 +73,11 @@ def _type_check[**P, R](
             f.__name__, "Trying to type check a function decorated with `@no_type_check`."
         )
         return f
-    signature = CallableType.from_function(
+
+    callable_type = CallableType.from_function(
         f, ignore_parameters=not _validate_arguments, ignore_return=not _validate_return
     )
-
-    with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-        signature.validate_default_arguments()
-
-    @functools.wraps(f)
-    def validate_function(*args: P.args, **kwargs: P.kwargs) -> R:
-        if getattr(validate_function, "__no_type_check__", False) is True:
-            return f(*args, **kwargs)
-
-        with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-            binding = signature.bind(
-                FunctionArguments(args, kwargs)  # mypy: ignore[arg-type]
-            )
-
-        with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-            binding.validate_arguments()
-
-        return_value = f(*args, **kwargs)
-
-        with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-            binding.validate_return_value(return_value)
-
-        return return_value
-
-    # Needed for distinguishing overloads.
-    # See https://github.com/python/cpython/blob/e210241cb9bfba7abd0e4e3d5f4bfdd7bbdf228f/Lib/typing.py#L2738-L2743 # codespell:ignore
-    validate_function.__code__ = validate_function.__code__.replace(  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
-        co_firstlineno=f.__code__.co_firstlineno
-    )
-    return validate_function
+    return callable_type.wrap(f)
 
 
 def warn_disabled_type_checking(function_name: str, /, extra_msg: str) -> None:
