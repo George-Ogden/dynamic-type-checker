@@ -79,28 +79,25 @@ def _type_check[**P, R](
     )
 
     with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-        if _validate_arguments:
-            signature.validate_default_arguments()
+        signature.validate_default_arguments()
 
     @functools.wraps(f)
     def validate_function(*args: P.args, **kwargs: P.kwargs) -> R:
-        nonlocal _validate_arguments, _validate_return
         if getattr(validate_function, "__no_type_check__", False) is True:
-            _validate_arguments = _validate_return = False
+            return f(*args, **kwargs)
+
         with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
             binding = signature.bind(
                 FunctionArguments(args, kwargs)  # mypy: ignore[arg-type]
             )
 
-        if _validate_arguments:
-            with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-                binding.validate_arguments()
+        with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+            binding.validate_arguments()
 
         return_value = f(*args, **kwargs)
 
-        if _validate_return:
-            with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-                binding.validate_return_value(return_value)
+        with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
+            binding.validate_return_value(return_value)
 
         return return_value
 
