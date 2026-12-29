@@ -307,3 +307,7 @@ InvalidTypingExtensionsAlias = typing_extensions.TypeAliasType(
 
 type RecursiveTuple = tuple[int, RecursiveTuple | None]
 type InvalidTuple = tuple[int, RecursiveTypeAlias]
+
+
+type IdentityIntAlias[T: int] = T
+type PairString[T: (str, bytes), U: str] = tuple[T, U]
