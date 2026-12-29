@@ -7,7 +7,7 @@ import types
 from typing import TYPE_CHECKING, ClassVar, Self
 
 import attrs
-from attrs import field
+from attrs import field, validators
 
 from ..utils import FunctionArguments, TypeAnnotation, format_value, quote, quote_value
 from .base import DynamicTypeCheckingError
@@ -51,10 +51,7 @@ class InvalidArgument:
 
 @attrs.frozen(repr=True, slots=True)
 class InvalidArguments:
-    arguments: tuple[InvalidArgument, ...] = field(converter=tuple)
-
-    def __attrs_post_init__(self) -> None:
-        assert len(self) > 0
+    arguments: tuple[InvalidArgument, ...] = field(converter=tuple, validator=validators.min_len(1))
 
     def __iter__(self) -> Iterator[InvalidArgument]:
         return iter(self.arguments)
@@ -87,10 +84,9 @@ class InvalidDefaultArgument:
 
 @attrs.frozen(repr=True, slots=True)
 class InvalidDefaultArguments:
-    arguments: tuple[InvalidDefaultArgument, ...] = field(converter=tuple)
-
-    def __attrs_post_init__(self) -> None:
-        assert len(self) > 0
+    arguments: tuple[InvalidDefaultArgument, ...] = field(
+        converter=tuple, validator=validators.min_len(1)
+    )
 
     def __iter__(self) -> Iterator[InvalidDefaultArgument]:
         return iter(self.arguments)

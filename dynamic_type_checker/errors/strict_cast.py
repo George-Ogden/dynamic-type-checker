@@ -1,6 +1,12 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from ..utils import TypeAnnotation, quote, quote_value
-from ..wrapped_types.wrapped import WrappedType
 from .base import DynamicTypeCheckingError
+
+if TYPE_CHECKING:
+    from ..wrapped_types import WrappedType
 
 
 class StrictCastError(DynamicTypeCheckingError):

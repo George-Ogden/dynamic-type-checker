@@ -5,6 +5,7 @@ from typing import ClassVar, Self
 
 import attrs
 
+from ..errors.cyclic_type import prevent_cycles
 from ..errors.nested import _NestedError, _UnnestedError
 from ..utils import TypeAnnotation, format_type
 
@@ -33,7 +34,7 @@ class WrappedType(abc.ABC):
         raise NotImplementedError()
 
     @classmethod
-    def validate(cls, annotation: TypeAnnotation) -> WrappedType:
+    def validate(cls, annotation: TypeAnnotation, /) -> WrappedType:
         """
         Convert an annotation into a known type.
 
@@ -41,15 +42,24 @@ class WrappedType(abc.ABC):
         Based on the settings, it will raise an `UnknownTypeError` if the type is unknown.
         This can then be used for checking.
         """
+        return cls._validate_with_error_nesting(annotation)
+
+    @classmethod
+    def _validate_with_error_nesting(cls, annotation: TypeAnnotation, /) -> WrappedType:
         try:
-            for wrapped_type_cls in cls._wrapped_types:
-                wrapped_type = wrapped_type_cls.from_annotation(annotation)
-                if wrapped_type is not None:
-                    return wrapped_type
+            return cls._annotation_from_subtypes(annotation)
         except _NestedError as e:
             raise type(e)(annotation, e.error) from None
         except _UnnestedError as e:
             raise e.nested_error(annotation, e) from None
+
+    @classmethod
+    @prevent_cycles
+    def _annotation_from_subtypes(cls, annotation: TypeAnnotation, /) -> WrappedType:
+        for wrapped_type_cls in cls._wrapped_types:
+            wrapped_type = wrapped_type_cls.from_annotation(annotation)
+            if wrapped_type is not None:
+                return wrapped_type
         raise AssertionError("Unreachable")
 
 

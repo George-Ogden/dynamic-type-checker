@@ -1,5 +1,5 @@
 # ruff: file-ignore[non-pep585-annotation,non-pep604-annotation-union,redundant-bool-literal,unnecessary-literal-union]
-# ty: ignore[invalid-type-form]
+# ty: ignore[invalid-type-form,invalid-legacy-type-variable]
 from collections import namedtuple
 import math
 import sys
@@ -9,6 +9,7 @@ from unittest import mock
 
 from debug import pprint
 import pytest as pt
+import typing_extensions
 from typing_extensions import TypeForm
 
 from .check_type import check_type
@@ -25,14 +26,17 @@ from .test_utils import (
     DuckTuple,
     EmptyClass,
     EqualityError,
+    IdentityIntAlias,
     IntAlias,
     IntAliasAlias,
     LyingTuple,
     NamedNumber,
     One,
     OneFieldClass,
+    PairString,
     Rotations,
     UnionAlias,
+    ValidTypingExtensionsAlias,
     Zero,
     ZeroOrOneLiteral,
     ZeroOrOneUnion,
@@ -82,9 +86,7 @@ from .utils import TypeAnnotation
             CustomMetaclassIsInstance,
             CustomMetaclassIsInstance(),
             False,
-            marks=pt.mark.xfail(
-                strict=False
-            ),  # see https://github.com/python/cpython/issues/144873
+            marks=pt.mark.xfail,  # see https://github.com/python/cpython/issues/144873
         ),
         (CustomMetaclassIsInstance, CustomMetaclassSubclassIsInstance(), False),
         (CustomMetaclassSubclassIsInstance, 2, True),
@@ -196,6 +198,8 @@ from .utils import TypeAnnotation
         (ZeroOrOneUnion, 2, False),
         (DiamondType, 3, True),
         (DiamondType, "hi", False),
+        (ValidTypingExtensionsAlias, 100, True),
+        (ValidTypingExtensionsAlias, "hi", False),
         # tuple types
         (tuple[()], (), True),
         (tuple[()], ((),), False),
@@ -285,6 +289,69 @@ from .utils import TypeAnnotation
             True,
         ),
         (tuple[tuple[tuple[None]]], RecursiveNamedTuple(RecursiveNamedTuple(None)), False),
+        # Type variables
+        (typing.TypeVar("T"), "", True),
+        (typing.TypeVar("T"), object(), True),
+        (typing.TypeVar("T"), None, True),
+        (typing.TypeVar("T", bound=str), str, False),
+        (typing.TypeVar("T", bound=str), "str", True),
+        (typing.TypeVar("T", bound=int | str), 2, True),
+        (typing.TypeVar("T", bound=int | str), "str", True),
+        (typing.TypeVar("T", bound=int | str), 3.5, False),
+        (typing.TypeVar("U", bound=None), None, True),
+        pt.param(
+            typing.TypeVar("U", bound=None), object, False, marks=pt.mark.xfail
+        ),  # see https://github.com/python/cpython/issues/129543
+        (typing_extensions.TypeVar("T", bound=int), 3, True),
+        (typing_extensions.TypeVar("T", bound=int), 3.5, False),
+        (typing.TypeVar("T", bound=typing.TypeVar("U", bound=float)), 3.5, True),
+        (typing.TypeVar("T", bound=typing.TypeVar("U", bound=float)), None, False),
+        (typing.TypeVar("T", bound=float, infer_variance=True), 3.5, True),
+        (typing.TypeVar("T", bound=float, infer_variance=True), None, False),
+        (typing.TypeVar("T_co", bound=float, covariant=True), 2.0, True),
+        (typing.TypeVar("T_co", bound=float, covariant=True), None, False),
+        (typing.TypeVar("T_contra", bound=float, contravariant=True), 2.0, True),
+        (typing.TypeVar("T_contra", bound=float, contravariant=True), None, False),
+        (typing.TypeVar("T", str, int), None, False),
+        (typing.TypeVar("T", str, int), "yes", True),
+        (typing.TypeVar("T", str, int), 10, True),
+        (typing.TypeVar("U", object, int), "yes", True),
+        (typing.TypeVar("U", typing.Literal[0, 1], typing.Literal[1, 2]), 1, True),
+        (typing.TypeVar("U", typing.Literal[0, 1], typing.Literal[1, 2]), 3, False),
+        (typing.TypeVar("U", typing.Literal[0, 1], typing.Literal[1, 2]), 0, True),
+        (typing_extensions.TypeVar("U", str, int), 2.5, False),
+        (typing_extensions.TypeVar("U", str, int), 2, True),
+        (typing_extensions.TypeVar("U", str, int), "2", True),
+        (
+            typing.TypeVar("U", typing.TypeVar("T", bound=int), typing.TypeVar("S", float, str)),
+            0,
+            True,
+        ),
+        (
+            typing.TypeVar("U", typing.TypeVar("T", bound=int), typing.TypeVar("S", float, str)),
+            0.5,
+            True,
+        ),
+        (
+            typing.TypeVar("U", typing.TypeVar("T", bound=int), typing.TypeVar("S", float, str)),
+            "",
+            True,
+        ),
+        (
+            typing.TypeVar("U", typing.TypeVar("T", bound=int), typing.TypeVar("S", float, str)),
+            None,
+            False,
+        ),
+        (typing.TypeVar("U", None, int), None, True),
+        (typing.TypeVar("U", None, int), "none", False),
+        (typing.TypeVar("U", None, int), 7, True),
+        (IdentityIntAlias, 8, True),
+        (IdentityIntAlias, "f", False),
+        (PairString, ("f", "f"), True),
+        (PairString, (b"f", "f"), True),
+        (PairString, (b"f", False), False),
+        (PairString, (False, "no"), False),
+        (PairString, ("x",), False),
     ],
 )
 def test_check_type(typ: TypeAnnotation, obj: object, succeeds: bool) -> None:

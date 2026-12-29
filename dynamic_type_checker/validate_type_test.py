@@ -1,18 +1,18 @@
 # ruff: file-ignore[non-pep585-annotation,non-pep604-annotation-union]
-# ty: ignore[invalid-type-form,invalid-type-alias-type]
+# ty: ignore[invalid-type-form,invalid-type-alias-type,invalid-legacy-type-variable]
 import contextlib
 import sys
 import types
 import typing
-from typing import Any, Literal, TypeAliasType
+from typing import Any, Literal, TypeAliasType, TypeVar
 
 from debug import pprint
 from inline_snapshot import snapshot
 import pytest as pt
 import typing_extensions
 
+from .errors.cyclic_type import CyclicTypeError
 from .errors.malformed_type import (
-    CyclicTypeError,
     ExplicitlyDisallowedTypeError,
     InvalidLiteralValueError,
     MalformedTypeError,
@@ -24,6 +24,7 @@ from .test_utils import (
     BigMutuallyRecursiveTypeAlias3,
     InvalidLiteral,
     InvalidTuple,
+    InvalidTypingExtensionsAlias,
     MutuallyRecursiveTypeAlias1,
     OneFieldClass,
     RecursiveLiteralType,
@@ -173,6 +174,20 @@ from .validate_type import validate_type
                 "`InvalidTuple` is not a valid type. The type alias `RecursiveTypeAlias` is defined in terms of itself."
             ),
         ),
+        (
+            tuple[RecursiveUnionType],
+            CyclicTypeError,
+            snapshot(
+                "`tuple[RecursiveUnionType]` is not a valid type. The type alias `RecursiveUnionType` is defined in terms of itself."
+            ),
+        ),
+        (
+            InvalidTypingExtensionsAlias,
+            CyclicTypeError,
+            snapshot(
+                "`InvalidTypingExtensionsAlias` is not a valid type. The type alias `RecursiveTypeAlias` is defined in terms of itself."
+            ),
+        ),
         # Allowed types
         (type, None, ""),
         (types.FunctionType, None, ""),
@@ -181,7 +196,7 @@ from .validate_type import validate_type
         (typing_extensions.sentinel("_MISSING"), None, ""),
         ("string annotation", None, ""),
         (typing.LiteralString, None, ""),
-        (typing.TypeVar("T"), None, ""),  # ty: ignore[invalid-legacy-type-variable]
+        (typing.TypeVar("T"), None, ""),
         (typing.ParamSpec("P"), None, ""),  # ty: ignore[invalid-paramspec]
         (type | None, None, ""),
         (tuple, None, ""),
@@ -265,14 +280,42 @@ from .validate_type import validate_type
         ),
         # Unknown
         (
-            tuple[*typing.TypeVarTuple("Ts")],  # mypy: ignore[misc]  # ty: ignore[invalid-legacy-type-variable]
+            tuple[*typing.TypeVarTuple("Ts")],  # mypy: ignore[misc]
             UnknownTypeError,
             snapshot("Unknown type `tuple[typing.Unpack[Ts]]`. Unknown type `Unpack[Ts]`."),
         ),
         (
-            tuple[typing.Unpack[typing.TypeVarTuple("Ts")]],  # mypy: ignore[misc]  # ty: ignore[invalid-legacy-type-variable]
+            tuple[typing.Unpack[typing.TypeVarTuple("Ts")]],  # mypy: ignore[misc]
             UnknownTypeError,
             snapshot("Unknown type `tuple[typing.Unpack[Ts]]`. Unknown type `Unpack[Ts]`."),
+        ),
+        (
+            typing.ParamSpec("P"),  # ty: ignore[invalid-paramspec]
+            UnknownTypeError,
+            snapshot("Unknown type `~P`."),
+        ),
+        (
+            typing.ParamSpecArgs(typing.ParamSpec("P")),  # ty: ignore[invalid-paramspec]
+            UnknownTypeError,
+            snapshot("Unknown type `P.args`."),
+        ),
+        (
+            typing.ParamSpecKwargs(typing.ParamSpec("P")),  # ty: ignore[invalid-paramspec]
+            UnknownTypeError,
+            snapshot("Unknown type `P.kwargs`."),
+        ),
+        (typing.TypeVarTuple("Ts"), UnknownTypeError, snapshot("Unknown type `Ts`.")),
+        (
+            typing.Unpack[typing.TypeVarTuple("Ts")],
+            UnknownTypeError,
+            snapshot("Unknown type `Unpack[Ts]`."),
+        ),
+        (
+            typing.Concatenate[
+                typing.ParamSpec("P"), typing.ParamSpec("Q")  # ty: ignore[invalid-paramspec]
+            ],
+            UnknownTypeError,
+            snapshot("Unknown type `Concatenate[~P, ~Q]`."),
         ),
     ],
 )
@@ -289,3 +332,21 @@ def test_validate_type(typ: Any, error_cls: type[Exception] | None, error_msg: s
             assert type(e.value.error) is error_cls
         else:
             assert type(e.value) is error_cls
+
+
+@pt.mark.typed
+def test_invalid_type_vars(subtests: pt.Subtests) -> None:
+    with subtests.test("bivariance"), pt.raises(ValueError):
+        T = TypeVar("T", contravariant=True, covariant=True)  # mypy: ignore[misc]  # ruff: ignore[type-bivariance,unused-variable]
+
+    with subtests.test("covariant and infer variance"), pt.raises(ValueError):
+        X = TypeVar("X", infer_variance=True, covariant=True)  # mypy: ignore[misc]  # ruff: ignore[type-name-incorrect-variance,unused-variable]
+
+    with subtests.test("contravariant and infer variance"), pt.raises(ValueError):
+        Y = TypeVar("Y", infer_variance=True, contravariant=True)  # mypy: ignore[misc]  # ruff: ignore[type-name-incorrect-variance,unused-variable]
+
+    with subtests.test("one constraint"), pt.raises(TypeError):
+        U = TypeVar("U", int)  # mypy: ignore[misc]  # ruff: ignore[unused-variable]  # ty: ignore[invalid-type-variable-constraints]
+
+    with subtests.test("constraints and bounds"), pt.raises(TypeError):
+        R = TypeVar("R", int, str, bound=object)  # mypy: ignore[misc]  # ruff: ignore[unused-variable]

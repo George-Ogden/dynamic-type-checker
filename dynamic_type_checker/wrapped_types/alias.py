@@ -2,9 +2,8 @@ import typing
 from typing import Self
 
 import attrs
+import typing_extensions
 
-from ..errors.malformed_type import CyclicTypeError
-from ..type_alias_graph import TypeAliasGraph
 from ..utils import TypeAnnotation
 from .wrapped import WrappedType
 
@@ -18,8 +17,6 @@ class TypeAliasType(WrappedType):
 
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
-        if isinstance(annotation, typing.TypeAliasType):
-            if (cycle := TypeAliasGraph.find_cycle(annotation)) is not None:
-                raise CyclicTypeError(annotation, cycle)
+        if isinstance(annotation, (typing.TypeAliasType, typing_extensions.TypeAliasType)):
             return cls(annotation, WrappedType.validate(annotation.__value__))
         return None
