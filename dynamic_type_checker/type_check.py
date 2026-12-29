@@ -101,6 +101,11 @@ def _type_check[**P, R](
 
         return return_value
 
+    # Needed for distinguishing overloads.
+    # See https://github.com/python/cpython/blob/e210241cb9bfba7abd0e4e3d5f4bfdd7bbdf228f/Lib/typing.py#L2738-L2743 # codespell:ignore
+    validate_function.__code__ = validate_function.__code__.replace(  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
+        co_firstlineno=f.__code__.co_firstlineno
+    )
     return validate_function
 
 

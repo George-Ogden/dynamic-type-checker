@@ -1049,16 +1049,19 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
     with subtests.test("overload function checked"):
 
         @overload
-        def foo() -> None: ...
+        @type_check
+        def foo(x: int) -> int: ...
 
         @overload
-        @type_check  # does nothing (does not know about overload)
-        def foo(x: int) -> None: ...
+        @type_check
+        def foo(x: str) -> str: ...
 
-        def foo(x: int = 0) -> Any:
+        @type_check
+        def foo(x: int | str) -> Any:
             return x
 
-        foo(3.5)
+        foo(3)
+        foo("3.5")
 
     with subtests.test("overload checked"):
 
