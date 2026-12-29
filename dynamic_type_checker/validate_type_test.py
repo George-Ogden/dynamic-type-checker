@@ -24,6 +24,7 @@ from .test_utils import (
     BigMutuallyRecursiveTypeAlias3,
     InvalidLiteral,
     InvalidTuple,
+    InvalidTypingExtensionsAlias,
     MutuallyRecursiveTypeAlias1,
     OneFieldClass,
     RecursiveLiteralType,
@@ -178,6 +179,13 @@ from .validate_type import validate_type
             CyclicTypeError,
             snapshot(
                 "`tuple[RecursiveUnionType]` is not a valid type. The type alias `RecursiveUnionType` is defined in terms of itself."
+            ),
+        ),
+        (
+            InvalidTypingExtensionsAlias,
+            CyclicTypeError,
+            snapshot(
+                "`InvalidTypingExtensionsAlias` is not a valid type. The type alias `RecursiveTypeAlias` is defined in terms of itself."
             ),
         ),
         # Allowed types

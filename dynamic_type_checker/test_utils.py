@@ -6,6 +6,8 @@ import re
 import typing
 from typing import Any, Literal, LiteralString, NoReturn, TypeAlias, TypeAliasType, overload
 
+import typing_extensions
+
 
 class EmptyClass: ...
 
@@ -297,6 +299,11 @@ type BigMutuallyRecursiveTypeAlias3 = BigMutuallyRecursiveTypeAlias1
 type RecursiveUnionType = RecursiveUnionType | int
 type RecursiveLiteralType = Literal[RecursiveLiteralType]
 type DiamondType = IntAlias | IntAliasAlias
+
+ValidTypingExtensionsAlias = typing_extensions.TypeAliasType("ValidTypingExtensionsAlias", int)
+InvalidTypingExtensionsAlias = typing_extensions.TypeAliasType(
+    "InvalidTypingExtensionsAlias", RecursiveTypeAlias
+)
 
 type RecursiveTuple = tuple[int, RecursiveTuple | None]
 type InvalidTuple = tuple[int, RecursiveTypeAlias]

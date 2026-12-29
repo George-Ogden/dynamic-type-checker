@@ -34,6 +34,7 @@ from .test_utils import (
     OneFieldClass,
     Rotations,
     UnionAlias,
+    ValidTypingExtensionsAlias,
     Zero,
     ZeroOrOneLiteral,
     ZeroOrOneUnion,
@@ -195,6 +196,8 @@ from .utils import TypeAnnotation
         (ZeroOrOneUnion, 2, False),
         (DiamondType, 3, True),
         (DiamondType, "hi", False),
+        (ValidTypingExtensionsAlias, 100, True),
+        (ValidTypingExtensionsAlias, "hi", False),
         # tuple types
         (tuple[()], (), True),
         (tuple[()], ((),), False),
