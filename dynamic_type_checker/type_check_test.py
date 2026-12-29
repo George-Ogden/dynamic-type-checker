@@ -857,16 +857,26 @@ def test_check_non_checked_function_warning() -> None:
 
 @pt.mark.typed
 def test_check_no_type_check_function_warning() -> None:
-    with pt.warns(DisabledTypeCheckingWarning) as record:
-        checked_no_argument_function = type_check(typing.no_type_check(no_argument_function))
-    assert checked_no_argument_function is no_argument_function
+    try:
+        with pt.warns(DisabledTypeCheckingWarning) as record:
+            checked_no_argument_function = type_check(typing.no_type_check(no_argument_function))
+        assert checked_no_argument_function is no_argument_function
 
-    assert len(record) == 1
-    w = record[0]
-    assert str(w.message) == snapshot(
-        "Trying to type check a function decorated with `@no_type_check`. `no_argument_function` will not be type checked."
-    )
-    assert w.filename == __file__
+        assert len(record) == 1
+        w = record[0]
+        assert str(w.message) == snapshot(
+            "Trying to type check a function decorated with `@no_type_check`. `no_argument_function` will not be type checked."
+        )
+        assert w.filename == __file__
+    finally:
+        del no_argument_function.__no_type_check__  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
+
+
+@pt.mark.typed
+def test_no_type_check_checked_function_warning() -> None:
+    unchecked_function = typing.no_type_check(type_check(positional_only_arg_fn))
+
+    unchecked_function(1.5j)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 class ClassWithManyVariants:
