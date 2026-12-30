@@ -1,5 +1,6 @@
 # mypy: disable-error-code="abstract,type-abstract"
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Sequence, Sized
+import typing
 from typing import Any, Protocol, runtime_checkable
 
 import pytest as pt
@@ -7,7 +8,7 @@ from utils.test_utils import check_for_errors
 
 from .errors import DynamicTypeCheckingError, FunctionTypeCheckingError
 from .errors.function_checking import FunctionReturnTypeCheckingError
-from .errors.protocol import ProtocolInstanceCheckError, ProtocolTypeCheckingError
+from .errors.protocol import ProtocolIsInstanceCheckError, ProtocolTypeCheckingError
 from .wrapped_types.protocol import ProtocolType
 
 
@@ -126,11 +127,11 @@ number_letter_subtype = NumberLetterSubtypeImplementation()
         (correct_number_letter, lambda obj: obj.letter(), "x"),
         (correct_number_letter_subclass, lambda obj: obj.number(), 3),
         (correct_number_letter_subclass, lambda obj: obj.letter(), "x"),
-        (partial_number_letter, lambda obj: None, ProtocolInstanceCheckError),
-        (missing_number_letter, lambda obj: None, ProtocolInstanceCheckError),
+        (partial_number_letter, lambda obj: None, ProtocolIsInstanceCheckError),
+        (missing_number_letter, lambda obj: None, ProtocolIsInstanceCheckError),
         (instance_number_letter, lambda obj: obj.number(), 7),
         (instance_number_letter, lambda obj: obj.letter(), "v"),
-        (invalid_type_number_letter, lambda obj: None, ProtocolInstanceCheckError),
+        (invalid_type_number_letter, lambda obj: None, ProtocolIsInstanceCheckError),
         (decorator_number_letter, lambda obj: obj.number(), -5),
         (decorator_number_letter, lambda obj: obj.letter(), "n"),
         (incorrect_number_letter, lambda obj: obj.number(), FunctionReturnTypeCheckingError),
@@ -198,7 +199,7 @@ and_monoid = AndMonoid()
         (additive_monoid, lambda obj: obj.identity(), 0.0),
         (additive_monoid, lambda obj: obj.combine(2.0, 3.0), 5.0),
         (additive_monoid, lambda obj: obj.combine(1.0, 1j), 1 + 1j),  # mypy: ignore[arg-type]
-        (dividing_monoid, lambda obj: None, ProtocolInstanceCheckError),
+        (dividing_monoid, lambda obj: None, ProtocolIsInstanceCheckError),
         (and_monoid, lambda obj: obj.identity(), FunctionReturnTypeCheckingError),
         (and_monoid, lambda obj: obj.combine(2, 3), True),
         (and_monoid, lambda obj: obj.combine(2.0, 3.5), FunctionReturnTypeCheckingError),
@@ -210,3 +211,50 @@ def test_non_runtime_checkable_nested_protocol[T](
     object: T, validation: Callable[[T], Any], expected: Any
 ) -> None:
     validate_protocol(MonoidProtocol, object, validation, expected)
+
+
+class CallableProtocol(Protocol):
+    def __call__(self, name: str) -> int:
+        raise NotImplementedError()
+
+
+def callable_protocol_function(name: Sized) -> int:
+    return len(name)
+
+
+def not_callable_protocol_function(name: Sized) -> float:
+    return len(name) + 0.0
+
+
+@pt.mark.parametrize(
+    "object, validation, expected",
+    [
+        (callable_protocol_function, lambda f: f("name"), 4),
+        (callable_protocol_function, lambda f: f([1, 2, 3]), 3),
+        (not_callable_protocol_function, lambda f: f([1, 2, 3]), 3.0),
+        (not_callable_protocol_function, lambda f: f("str"), FunctionReturnTypeCheckingError),
+        (len, lambda f: f("yes"), 3),
+        (lambda s: None, lambda f: f("yes"), FunctionReturnTypeCheckingError),
+        (lambda s: None, lambda f: f([]), None),
+        (lambda s: ord(s[0]), lambda f: f("good"), ord("g")),
+    ],
+)
+def test_callable_protocol[T](object: T, validation: Callable[[T], Any], expected: Any) -> None:
+    validate_protocol(CallableProtocol, object, validation, expected)
+
+
+@pt.mark.parametrize(
+    "protocol, object, validation, expected",
+    [
+        (Sized, [], len, 0),
+        (Collection, {}, len, 0),
+        (Sequence, [], len, ProtocolIsInstanceCheckError),
+        (typing.Collection, {}, len, 0),
+        (Collection, {}, lambda x: 0 in x, False),
+    ],
+)
+@pt.mark.skip(reason="These don't have types because they're not from typeshed.")
+def test_builtin_protocols[T](
+    protocol: type, object: T, validation: Callable[[T], Any], expected: Any
+) -> None:
+    validate_protocol(protocol, object, validation, expected)

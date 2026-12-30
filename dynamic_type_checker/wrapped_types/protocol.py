@@ -3,9 +3,10 @@ import types
 from typing import Any, Protocol, Self, runtime_checkable
 
 import attrs
+import typing_extensions
 import wrapt
 
-from ..errors.protocol import ProtocolInstanceCheckError
+from ..errors.protocol import ProtocolIsInstanceCheckError
 from ..utils import TypeAnnotation
 from ..wrapped_types import TypeType
 from .signature import Signature
@@ -52,9 +53,9 @@ class ProtocolType(WrappedType):
 
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
-        if isinstance(annotation, type) and issubclass(annotation, Protocol):
+        if isinstance(annotation, type) and typing_extensions.is_protocol(annotation):
             # Create a new protocol to avoid modifying the original one.
-            protocol = runtime_checkable(type(annotation.__name__, (annotation, Protocol), {}))  # ty: ignore[invalid-argument-type]
+            protocol = runtime_checkable(type(annotation.__name__, (annotation, Protocol), {}))
             return cls(protocol)
         return None
 
@@ -62,6 +63,6 @@ class ProtocolType(WrappedType):
         if not TypeType(self.python_type).check(obj) or not all(
             callable(getattr(obj, name)) for name in self.protocol_attrs
         ):
-            raise ProtocolInstanceCheckError(self, obj)
+            raise ProtocolIsInstanceCheckError(self, obj)
 
         return self._wrapped_type(obj)  # mypy: ignore[call-arg,return-value]
