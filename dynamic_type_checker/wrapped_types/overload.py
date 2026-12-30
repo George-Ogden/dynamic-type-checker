@@ -8,6 +8,7 @@ from ..errors.function_checking import (
     FunctionArgumentsTypeCheckingError,
     FunctionBindingError,
     FunctionDefaultArgumentsTypeCheckingError,
+    NoMatchingOverloadError,
     OverloadDefaultArgumentsTypeCheckingError,
 )
 from ..utils import FunctionArguments
@@ -84,7 +85,7 @@ class OverloadedFunctionType(CallableType):
             arguments, self.implementation_signature.bind(arguments), self.bind_overload(arguments)
         )
 
-    def bind_overload(self, arguments: FunctionArguments, /) -> OverloadBinding | None:
+    def bind_overload(self, arguments: FunctionArguments, /) -> OverloadBinding:
         for overload in self.overloaded_signatures:
             try:
                 binding = overload.bind(arguments)
@@ -93,4 +94,4 @@ class OverloadedFunctionType(CallableType):
                 continue
             else:
                 return OverloadBinding(binding, overload.index)
-        return None
+        raise NoMatchingOverloadError(arguments)

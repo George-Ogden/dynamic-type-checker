@@ -88,23 +88,25 @@ class Signature(CallableType):
 
     def bind(self, arguments: FunctionArguments, /) -> FunctionBinding:
         try:
+            binding = self._bind_untyped(arguments)
+            binding.validate_arguments()
+        except (FunctionBindingError, FunctionArgumentsTypeCheckingError) as e:
+            if self.allow_subtyping:
+                return self.unchecked()._bind_untyped(arguments)
+            raise e
+        return binding
+
+    def _bind_untyped(self, arguments: FunctionArguments, /) -> FunctionBinding:
+        try:
             bound_arguments = self.python_signature.bind(*arguments.args, **arguments.kwargs)
             bound_arguments.apply_defaults()
         except TypeError as e:
-            if self.allow_subtyping:
-                return self.unchecked().bind(arguments)
             raise FunctionBindingError(arguments, e) from None
-        binding = FunctionBinding(
+        return FunctionBinding(
             arguments,
             ParameterBindings.from_binding(bound_arguments, self.parameters),
             self.return_annotation,
         )
-        if self.allow_subtyping:
-            try:
-                binding.validate_arguments()
-            except FunctionArgumentsTypeCheckingError:
-                return self.unchecked().bind(arguments)
-        return binding
 
     @classmethod
     def unchecked_raw(cls) -> inspect.Signature:

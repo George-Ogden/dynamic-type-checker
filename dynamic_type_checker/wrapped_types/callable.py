@@ -79,9 +79,6 @@ class CallableType(WrappedType, abc.ABC):
                         FunctionArguments((instance, *args), kwargs)  # mypy: ignore[arg-type]
                     )
 
-            with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
-                binding.validate_arguments()
-
             return_value = f(*args, **kwargs)
 
             with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
