@@ -1,5 +1,5 @@
 # DANGER: EDIT AT YOUR OWN RISK. Track this file in version control so that others can sync files correctly.
-- commit: 44c5a17c5827906dc307533d1d6bcd481130971e
+- commit: ad82114fb4c4917215c32a6ee9577133fa982f12
   files:
   - .github/mypy.yaml
   - .github/pypi-publish.yaml
