@@ -7,6 +7,7 @@ import attrs
 from frozendict import frozendict
 
 from ..errors.function_checking import (
+    FunctionArgumentsTypeCheckingError,
     FunctionBindingError,
     FunctionDefaultArgumentsTypeCheckingError,
     InvalidDefaultArguments,
@@ -21,7 +22,7 @@ from .function_annotations import Parameter, ReturnAnnotation
 class Signature(CallableType):
     parameters: frozendict[str, Parameter] = field(converter=frozendict)
     return_annotation: ReturnAnnotation
-    raise_without_binding: bool = False
+    allow_subtyping: bool = False
 
     @classmethod
     def from_function(
@@ -64,7 +65,7 @@ class Signature(CallableType):
             signature,
             parameters,  # mypy: ignore[arg-type]
             return_annotation,
-            raise_without_binding=not allow_subtyping,
+            allow_subtyping=allow_subtyping,
         )
 
     def __str__(self) -> str:
@@ -87,17 +88,23 @@ class Signature(CallableType):
 
     def bind(self, arguments: FunctionArguments, /) -> FunctionBinding:
         try:
-            binding = self.python_signature.bind(*arguments.args, **arguments.kwargs)
-            binding.apply_defaults()
+            bound_arguments = self.python_signature.bind(*arguments.args, **arguments.kwargs)
+            bound_arguments.apply_defaults()
         except TypeError as e:
-            if self.raise_without_binding:
-                raise FunctionBindingError(arguments, e) from None
-            return self.unchecked().bind(arguments)
-        return FunctionBinding(
+            if self.allow_subtyping:
+                return self.unchecked().bind(arguments)
+            raise FunctionBindingError(arguments, e) from None
+        binding = FunctionBinding(
             arguments,
-            ParameterBindings.from_binding(binding, self.parameters),
+            ParameterBindings.from_binding(bound_arguments, self.parameters),
             self.return_annotation,
         )
+        if self.allow_subtyping:
+            try:
+                binding.validate_arguments()
+            except FunctionArgumentsTypeCheckingError:
+                return self.unchecked().bind(arguments)
+        return binding
 
     @classmethod
     def unchecked_raw(cls) -> inspect.Signature:

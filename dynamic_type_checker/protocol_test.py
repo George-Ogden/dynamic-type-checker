@@ -108,45 +108,105 @@ class NumberLetterSubtypeImplementation:
         return x
 
 
-correct_subclass = NumberLetterCorrectSubclass()
-correct = NumberLetterCorrectImplementation()
-incorrect = NumberLetterIncorrectImplementation()
-partial = NumberLetterPartialImplementation()
-missing = NumberLetterMissingImplementation()
-instance = NumberLetterInstanceImplementation()
-invalid_type = NumberLetterInvalidTypeImplementation()
-decorator = NumberLetterDecoratorImplementation()
-subtype = NumberLetterSubtypeImplementation()
+correct_number_letter_subclass = NumberLetterCorrectSubclass()
+correct_number_letter = NumberLetterCorrectImplementation()
+incorrect_number_letter = NumberLetterIncorrectImplementation()
+partial_number_letter = NumberLetterPartialImplementation()
+missing_number_letter = NumberLetterMissingImplementation()
+instance_number_letter = NumberLetterInstanceImplementation()
+invalid_type_number_letter = NumberLetterInvalidTypeImplementation()
+decorator_number_letter = NumberLetterDecoratorImplementation()
+number_letter_subtype = NumberLetterSubtypeImplementation()
 
 
 @pt.mark.parametrize(
     "object, validation, expected",
     [
-        (correct, lambda obj: obj.number(), 3),
-        (correct, lambda obj: obj.letter(), "x"),
-        (correct_subclass, lambda obj: obj.number(), 3),
-        (correct_subclass, lambda obj: obj.letter(), "x"),
-        (partial, lambda obj: None, ProtocolInstanceCheckError),
-        (missing, lambda obj: None, ProtocolInstanceCheckError),
-        (instance, lambda obj: obj.number(), 7),
-        (instance, lambda obj: obj.letter(), "v"),
-        (invalid_type, lambda obj: None, ProtocolInstanceCheckError),
-        (decorator, lambda obj: obj.number(), -5),
-        (decorator, lambda obj: obj.letter(), "n"),
-        (incorrect, lambda obj: obj.number(), FunctionReturnTypeCheckingError),
+        (correct_number_letter, lambda obj: obj.number(), 3),
+        (correct_number_letter, lambda obj: obj.letter(), "x"),
+        (correct_number_letter_subclass, lambda obj: obj.number(), 3),
+        (correct_number_letter_subclass, lambda obj: obj.letter(), "x"),
+        (partial_number_letter, lambda obj: None, ProtocolInstanceCheckError),
+        (missing_number_letter, lambda obj: None, ProtocolInstanceCheckError),
+        (instance_number_letter, lambda obj: obj.number(), 7),
+        (instance_number_letter, lambda obj: obj.letter(), "v"),
+        (invalid_type_number_letter, lambda obj: None, ProtocolInstanceCheckError),
+        (decorator_number_letter, lambda obj: obj.number(), -5),
+        (decorator_number_letter, lambda obj: obj.letter(), "n"),
+        (incorrect_number_letter, lambda obj: obj.number(), FunctionReturnTypeCheckingError),
         (
-            incorrect,
+            incorrect_number_letter,
             lambda obj: obj.letter(),  # mypy: ignore[call-arg]
             TypeError,
         ),
-        (incorrect, lambda obj: obj.letter("none"), "n"),
-        (subtype, lambda obj: obj.letter(), "x"),
-        (subtype, lambda obj: obj.number(), 0),
-        (subtype, lambda obj: obj.letter(10), 10),
-        (subtype, lambda obj: obj.number("m"), "m"),
+        (incorrect_number_letter, lambda obj: obj.letter("none"), "n"),
+        (number_letter_subtype, lambda obj: obj.letter(), "x"),
+        (number_letter_subtype, lambda obj: obj.number(), 0),
+        (number_letter_subtype, lambda obj: obj.letter(10), 10),
+        (number_letter_subtype, lambda obj: obj.number("m"), "m"),
     ],
 )
 def test_runtime_checkable_flat_protocol[T](
     object: T, validation: Callable[[T], Any], expected: Any
 ) -> None:
     validate_protocol(RuntimeCheckableFlatProtocol, object, validation, expected)
+
+
+class IdentityProtocol(Protocol):
+    def identity(self) -> float:
+        raise NotImplementedError()
+
+
+@runtime_checkable
+class CombineProtocol(Protocol):
+    def combine(self, left: float, right: float, /) -> float:
+        raise NotImplementedError()
+
+
+class MonoidProtocol(IdentityProtocol, CombineProtocol, Protocol): ...
+
+
+class AdditiveMonoid:
+    def identity(self) -> float:
+        return 0.0
+
+    def combine(self, a: float, b: float, /) -> float:
+        return a + b
+
+
+class DividingMonoid:
+    def combine(self, left: float, right: float) -> float:
+        return left / right
+
+
+class AndMonoid:
+    def identity(self) -> bool:
+        return False
+
+    def combine(self, left: int, right: int) -> bool:
+        return bool(left and right)
+
+
+additive_monoid = AdditiveMonoid()
+dividing_monoid = DividingMonoid()
+and_monoid = AndMonoid()
+
+
+@pt.mark.parametrize(
+    "object, validation, expected",
+    [
+        (additive_monoid, lambda obj: obj.identity(), 0.0),
+        (additive_monoid, lambda obj: obj.combine(2.0, 3.0), 5.0),
+        (additive_monoid, lambda obj: obj.combine(1.0, 1j), 1 + 1j),  # mypy: ignore[arg-type]
+        (dividing_monoid, lambda obj: None, ProtocolInstanceCheckError),
+        (and_monoid, lambda obj: obj.identity(), FunctionReturnTypeCheckingError),
+        (and_monoid, lambda obj: obj.combine(2, 3), True),
+        (and_monoid, lambda obj: obj.combine(2.0, 3.5), FunctionReturnTypeCheckingError),
+        (and_monoid, lambda obj: obj.combine(left=2.0, right=3.5), True),  # mypy: ignore[arg-type]
+        (and_monoid, lambda obj: obj.combine(2.0, None), False),  # mypy: ignore[arg-type]
+    ],
+)
+def test_non_runtime_checkable_nested_protocol[T](
+    object: T, validation: Callable[[T], Any], expected: Any
+) -> None:
+    validate_protocol(MonoidProtocol, object, validation, expected)

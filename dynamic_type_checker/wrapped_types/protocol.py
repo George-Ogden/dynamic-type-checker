@@ -1,6 +1,6 @@
 import functools
 import types
-from typing import Any, Protocol, Self
+from typing import Any, Protocol, Self, runtime_checkable
 
 import attrs
 import wrapt
@@ -53,7 +53,9 @@ class ProtocolType(WrappedType):
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
         if isinstance(annotation, type) and issubclass(annotation, Protocol):
-            return cls(annotation)
+            # Create a new protocol to avoid modifying the original one.
+            protocol = runtime_checkable(type(annotation.__name__, (annotation, Protocol), {}))  # ty: ignore[invalid-argument-type]
+            return cls(protocol)
         return None
 
     def wrap[T](self, obj: T, /) -> T:
