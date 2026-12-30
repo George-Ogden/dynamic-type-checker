@@ -258,3 +258,13 @@ def test_builtin_protocols[T](
     protocol: type, object: T, validation: Callable[[T], Any], expected: Any
 ) -> None:
     validate_protocol(protocol, object, validation, expected)
+
+
+@pt.mark.typed
+def test_protocol_is_not_protocol() -> None:
+    assert ProtocolType.from_annotation(Protocol) is None
+
+
+@pt.mark.typed
+def test_instance_is_not_protocol() -> None:
+    assert ProtocolType.from_annotation(NumberLetterInstanceImplementation) is None
