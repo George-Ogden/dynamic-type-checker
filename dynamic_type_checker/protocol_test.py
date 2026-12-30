@@ -36,118 +36,104 @@ def validate_protocol[T](
         assert value == expected
 
 
-@pt.mark.typed
-def test_runtime_checkable_flat_protocol(subtests: pt.Subtests) -> None:
-    @runtime_checkable
-    class RuntimeCheckableFlatProtocol(Protocol):
-        def number(self) -> int:
-            raise NotImplementedError()
+@runtime_checkable
+class RuntimeCheckableFlatProtocol(Protocol):
+    def number(self) -> int:
+        raise NotImplementedError()
 
-        def letter(self) -> str:
-            raise NotImplementedError()
+    def letter(self) -> str:
+        raise NotImplementedError()
 
-    class AllCorrectSubclass(RuntimeCheckableFlatProtocol):
-        def number(self) -> int:
-            return 3
 
-        def letter(self) -> str:
-            return "x"
+class NumberLetterCorrectSubclass(RuntimeCheckableFlatProtocol):
+    def number(self) -> int:
+        return 3
 
-    class AllCorrectImplementation:
-        def number(self) -> int:
-            return 3
+    def letter(self) -> str:
+        return "x"
 
-        def letter(self) -> str:
-            return "x"
 
-    class IncorrectImplementation:
-        def number(self) -> str:
-            return "3"
+class NumberLetterCorrectImplementation:
+    def number(self) -> int:
+        return 3
 
-        def letter(self, word: str) -> str:
-            return word[:1]
+    def letter(self) -> str:
+        return "x"
 
-    class PartialImplementation:
-        def number(self) -> int:
-            return 3
 
-    class MissingImplementation:
-        def other_function(self) -> None: ...
+class NumberLetterIncorrectImplementation:
+    def number(self) -> str:
+        return "3"
 
-    class SneakyImplementation:
-        def __init__(self) -> None:
-            self.number = lambda: 7
-            self.letter = lambda: "v"
+    def letter(self, word: str) -> str:
+        return word[:1]
 
-    class BadSneakyImplementation:
-        def __init__(self) -> None:
-            self.number = 7
-            self.letter = "v"
 
-    class DecoratorImplementation:
-        @classmethod
-        def number(cls) -> int:
-            return -5
+class NumberLetterPartialImplementation:
+    def number(self) -> int:
+        return 3
 
-        @staticmethod
-        def letter() -> str:
-            return "n"
 
-    with subtests.test("correct subclass"):
-        correct = AllCorrectImplementation()
-        validate_protocol(RuntimeCheckableFlatProtocol, correct, lambda obj: obj.number(), 3)
-        validate_protocol(RuntimeCheckableFlatProtocol, correct, lambda obj: obj.letter(), "x")
+class NumberLetterMissingImplementation:
+    def other_function(self) -> None: ...
 
-    with subtests.test("correct implementation"):
-        correct = AllCorrectImplementation()
-        validate_protocol(RuntimeCheckableFlatProtocol, correct, lambda obj: obj.number(), 3)
-        validate_protocol(RuntimeCheckableFlatProtocol, correct, lambda obj: obj.letter(), "x")
 
-    with subtests.test("partial implementation"):
-        partial = PartialImplementation()
-        validate_protocol(
-            RuntimeCheckableFlatProtocol, partial, lambda obj: None, ProtocolInstanceCheckError
-        )
+class NumberLetterInstanceImplementation:
+    def __init__(self) -> None:
+        self.number = lambda: 7
+        self.letter = lambda: "v"
 
-    with subtests.test("missing implementation"):
-        missing = MissingImplementation()
-        validate_protocol(
-            RuntimeCheckableFlatProtocol, missing, lambda obj: None, ProtocolInstanceCheckError
-        )
 
-    with subtests.test("sneaky"):
-        sneaky = SneakyImplementation()
-        validate_protocol(RuntimeCheckableFlatProtocol, sneaky, lambda obj: obj.number(), 7)
-        validate_protocol(RuntimeCheckableFlatProtocol, sneaky, lambda obj: obj.letter(), "v")
+class NumberLetterInvalidTypeImplementation:
+    def __init__(self) -> None:
+        self.number = 7
+        self.letter = "v"
 
-    with subtests.test("bad sneaky"):
-        bad_sneaky = BadSneakyImplementation()
-        validate_protocol(
-            RuntimeCheckableFlatProtocol, bad_sneaky, lambda obj: None, ProtocolInstanceCheckError
-        )
 
-    with subtests.test("descriptor"):
-        decorator = DecoratorImplementation()
-        validate_protocol(RuntimeCheckableFlatProtocol, decorator, lambda obj: obj.number(), -5)
-        validate_protocol(RuntimeCheckableFlatProtocol, decorator, lambda obj: obj.letter(), "n")
+class NumberLetterDecoratorImplementation:
+    @classmethod
+    def number(cls) -> int:
+        return -5
 
-    with subtests.test("incorrect"):
-        incorrect = IncorrectImplementation()
-        validate_protocol(
-            RuntimeCheckableFlatProtocol,
+    @staticmethod
+    def letter() -> str:
+        return "n"
+
+
+correct_subclass = NumberLetterCorrectSubclass()
+correct = NumberLetterCorrectImplementation()
+incorrect = NumberLetterIncorrectImplementation()
+partial = NumberLetterPartialImplementation()
+missing = NumberLetterMissingImplementation()
+instance = NumberLetterInstanceImplementation()
+invalid_type = NumberLetterInvalidTypeImplementation()
+decorator = NumberLetterDecoratorImplementation()
+
+
+@pt.mark.parametrize(
+    "object, validation, expected",
+    [
+        (correct, lambda obj: obj.number(), 3),
+        (correct, lambda obj: obj.letter(), "x"),
+        (correct_subclass, lambda obj: obj.number(), 3),
+        (correct_subclass, lambda obj: obj.letter(), "x"),
+        (partial, lambda obj: None, ProtocolInstanceCheckError),
+        (missing, lambda obj: None, ProtocolInstanceCheckError),
+        (instance, lambda obj: obj.number(), 7),
+        (instance, lambda obj: obj.letter(), "v"),
+        (invalid_type, lambda obj: None, ProtocolInstanceCheckError),
+        (decorator, lambda obj: obj.number(), -5),
+        (decorator, lambda obj: obj.letter(), "n"),
+        (incorrect, lambda obj: obj.number(), FunctionReturnTypeCheckingError),
+        (
             incorrect,
-            lambda obj: obj.number(),
-            FunctionReturnTypeCheckingError,
-        )
-        validate_protocol(
-            RuntimeCheckableFlatProtocol,
-            incorrect,
-            lambda obj: obj.letter(),  # mypy: ignore[call-arg]  # ty: ignore[missing-argument]
+            lambda obj: obj.letter(),  # mypy: ignore[call-arg]
             TypeError,
-        )
-        validate_protocol(
-            RuntimeCheckableFlatProtocol,
-            incorrect,
-            lambda obj: obj.letter("none"),
-            FunctionBindingError,
-        )
+        ),
+        (incorrect, lambda obj: obj.letter("none"), FunctionBindingError),
+    ],
+)
+def test_runtime_checkable_flat_protocol[T](
+    object: T, validation: Callable[[T], Any], expected: Any
+) -> None:
+    validate_protocol(RuntimeCheckableFlatProtocol, object, validation, expected)
