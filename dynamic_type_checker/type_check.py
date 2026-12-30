@@ -1,9 +1,10 @@
 from collections.abc import Callable
-import functools
 import inspect
 import typing
 from typing import Any, Protocol, overload
 import warnings
+
+import wrapt
 
 from .utils import _Missing, quote_value
 from .warnings import DisabledTypeCheckingWarning
@@ -42,7 +43,7 @@ def type_check[**P, R](
     It uses `check_type` under the hood, so both will grow together.
     """
     if f is _Missing:
-        return functools.partial(
+        return wrapt.partial(
             _type_check, _validate_arguments=validate_arguments, _validate_return=validate_return
         )
     return _type_check(f, _validate_arguments=validate_arguments, _validate_return=validate_return)
