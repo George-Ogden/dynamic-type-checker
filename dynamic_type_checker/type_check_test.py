@@ -987,7 +987,7 @@ class_with_many_variants = ClassWithManyVariants()
             class_with_many_variants.instance_method,
             ((7.5,), {}),
             FunctionTypeCheckingError._from_function(
-                ClassWithManyVariants.raw_instance_method,  # mypy: ignore[arg-type]
+                class_with_many_variants.instance_method,  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1630,3 +1630,6 @@ def test_check_function_wrapping_properties(subtests: pt.Subtests) -> None:
 
     with subtests.test("signature"):
         assert inspect.signature(type_checked_foo) == inspect.signature(foo)
+
+    with subtests.test("source"):
+        assert inspect.getsource(type_checked_foo) == inspect.getsource(foo)

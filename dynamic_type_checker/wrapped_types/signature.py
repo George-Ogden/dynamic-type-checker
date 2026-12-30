@@ -31,7 +31,6 @@ class Signature(CallableType):
         ignore_parameters: bool = False,
         ignore_return: bool = False,
     ) -> Self:
-        assert isinstance(f, types.FunctionType)
         return cls.from_signature(
             signature=inspect.signature(f),
             ignore_parameters=ignore_parameters,

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import abc
-import functools
 import inspect
 import types
-from typing import Any, Self
+from typing import Any, Self, cast
 
 import attrs
+import wrapt
 
 from ..errors import FunctionTypeCheckingError
 from ..utils import FunctionArguments, TypeAnnotation
@@ -59,15 +59,25 @@ class CallableType(WrappedType, abc.ABC):
         with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
             self.validate_default_arguments()
 
-        @functools.wraps(f)
-        def validate_function(*args: Any, **kwargs: Any) -> Any:
-            if getattr(validate_function, "__no_type_check__", False) is True:
+        @wrapt.decorator  # mypy: ignore[arg-type]  # ty: ignore[no-matching-overload]
+        def wrap_decorator(
+            f: types.FunctionType,
+            instance: Any | None,
+            args: tuple[Any, ...],
+            kwargs: dict[str, Any],
+        ) -> types.FunctionType:
+            if getattr(wrapped, "__no_type_check__", False) is True:
                 return f(*args, **kwargs)
 
             with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
-                binding = self.bind(
-                    FunctionArguments(args, kwargs)  # mypy: ignore[arg-type]
-                )
+                if instance is None:
+                    binding = self.bind(
+                        FunctionArguments(args, kwargs)  # mypy: ignore[arg-type]
+                    )
+                else:
+                    binding = self.bind(
+                        FunctionArguments((instance, *args), kwargs)  # mypy: ignore[arg-type]
+                    )
 
             with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
                 binding.validate_arguments()
@@ -79,9 +89,5 @@ class CallableType(WrappedType, abc.ABC):
 
             return return_value
 
-        # Needed for distinguishing overloads.
-        # See https://github.com/python/cpython/blob/e210241cb9bfba7abd0e4e3d5f4bfdd7bbdf228f/Lib/typing.py#L2738-L2743 # codespell:ignore
-        validate_function.__code__ = validate_function.__code__.replace(  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
-            co_firstlineno=f.__code__.co_firstlineno
-        )
-        return validate_function  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+        wrapped = cast(types.FunctionType, wrap_decorator(f))
+        return wrapped
