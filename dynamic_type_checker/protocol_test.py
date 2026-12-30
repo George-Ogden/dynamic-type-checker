@@ -6,7 +6,7 @@ import pytest as pt
 from utils.test_utils import check_for_errors
 
 from .errors import DynamicTypeCheckingError, FunctionTypeCheckingError
-from .errors.function_checking import FunctionBindingError, FunctionReturnTypeCheckingError
+from .errors.function_checking import FunctionReturnTypeCheckingError
 from .errors.protocol import ProtocolInstanceCheckError, ProtocolTypeCheckingError
 from .wrapped_types.protocol import ProtocolType
 
@@ -100,6 +100,14 @@ class NumberLetterDecoratorImplementation:
         return "n"
 
 
+class NumberLetterSubtypeImplementation:
+    def number(self, x: int | str = 0) -> int | str:
+        return x
+
+    def letter(self, x: int | str = "x") -> int | str:
+        return x
+
+
 correct_subclass = NumberLetterCorrectSubclass()
 correct = NumberLetterCorrectImplementation()
 incorrect = NumberLetterIncorrectImplementation()
@@ -108,6 +116,7 @@ missing = NumberLetterMissingImplementation()
 instance = NumberLetterInstanceImplementation()
 invalid_type = NumberLetterInvalidTypeImplementation()
 decorator = NumberLetterDecoratorImplementation()
+subtype = NumberLetterSubtypeImplementation()
 
 
 @pt.mark.parametrize(
@@ -130,7 +139,11 @@ decorator = NumberLetterDecoratorImplementation()
             lambda obj: obj.letter(),  # mypy: ignore[call-arg]
             TypeError,
         ),
-        (incorrect, lambda obj: obj.letter("none"), FunctionBindingError),
+        (incorrect, lambda obj: obj.letter("none"), "n"),
+        (subtype, lambda obj: obj.letter(), "x"),
+        (subtype, lambda obj: obj.number(), 0),
+        (subtype, lambda obj: obj.letter(10), 10),
+        (subtype, lambda obj: obj.number("m"), "m"),
     ],
 )
 def test_runtime_checkable_flat_protocol[T](

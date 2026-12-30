@@ -75,6 +75,18 @@ class Parameter:
             case _:
                 return self.typ.check(argument)
 
+    @classmethod
+    def unchecked_raw(cls) -> tuple[inspect.Parameter, ...]:
+        return (
+            inspect.Parameter("args", inspect.Parameter.VAR_POSITIONAL),
+            inspect.Parameter("kwargs", inspect.Parameter.VAR_KEYWORD),
+        )
+
+    @classmethod
+    def unchecked(cls) -> Iterable[Self]:
+        """Parameters that will allow all arguments."""
+        return cls.from_parameters(cls.unchecked_raw())
+
 
 @attrs.frozen(slots=True, repr=True, str=False)
 class ReturnAnnotation:
@@ -91,3 +103,12 @@ class ReturnAnnotation:
         if self.typ.check(return_value):
             return None
         return InvalidReturnValue(self, return_value)
+
+    @classmethod
+    def unchecked_raw(cls) -> type[inspect._empty]:
+        return inspect._empty
+
+    @classmethod
+    def unchecked(cls) -> Self:
+        """Return an unchecked return annotation."""
+        return cls.from_annotation(cls.unchecked_raw())

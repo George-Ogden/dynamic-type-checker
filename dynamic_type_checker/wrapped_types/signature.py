@@ -21,6 +21,7 @@ from .function_annotations import Parameter, ReturnAnnotation
 class Signature(CallableType):
     parameters: frozendict[str, Parameter] = field(converter=frozendict)
     return_annotation: ReturnAnnotation
+    raise_without_binding: bool = False
 
     @classmethod
     def from_function(
@@ -30,11 +31,13 @@ class Signature(CallableType):
         *,
         ignore_parameters: bool = False,
         ignore_return: bool = False,
+        allow_subtyping: bool = False,
     ) -> Self:
         return cls.from_signature(
             signature=inspect.signature(f),
             ignore_parameters=ignore_parameters,
             ignore_return=ignore_return,
+            allow_subtyping=allow_subtyping,
         )
 
     @classmethod
@@ -45,23 +48,24 @@ class Signature(CallableType):
         *,
         ignore_parameters: bool = False,
         ignore_return: bool = False,
+        allow_subtyping: bool = False,
     ) -> Self:
         if ignore_parameters:
-            signature = signature.replace(
-                parameters=(
-                    inspect.Parameter("args", inspect.Parameter.VAR_POSITIONAL),
-                    inspect.Parameter("kwargs", inspect.Parameter.VAR_KEYWORD),
-                )
-            )
+            signature = signature.replace(parameters=Parameter.unchecked_raw())
         if ignore_return:
-            signature = signature.replace(return_annotation=inspect._empty)
+            signature = signature.replace(return_annotation=ReturnAnnotation.unchecked_raw())
 
         parameters = {
             parameter.name: parameter
             for parameter in Parameter.from_parameters(signature.parameters.values())
         }
         return_annotation = ReturnAnnotation.from_annotation(signature.return_annotation)
-        return cls(signature, parameters, return_annotation)  # mypy: ignore[arg-type]
+        return cls(
+            signature,
+            parameters,  # mypy: ignore[arg-type]
+            return_annotation,
+            raise_without_binding=not allow_subtyping,
+        )
 
     def __str__(self) -> str:
         return str(self.python_signature)
@@ -86,9 +90,22 @@ class Signature(CallableType):
             binding = self.python_signature.bind(*arguments.args, **arguments.kwargs)
             binding.apply_defaults()
         except TypeError as e:
-            raise FunctionBindingError(arguments, e) from None
+            if self.raise_without_binding:
+                raise FunctionBindingError(arguments, e) from None
+            return self.unchecked().bind(arguments)
         return FunctionBinding(
             arguments,
             ParameterBindings.from_binding(binding, self.parameters),
             self.return_annotation,
         )
+
+    @classmethod
+    def unchecked_raw(cls) -> inspect.Signature:
+        return inspect.Signature(
+            Parameter.unchecked_raw(), return_annotation=ReturnAnnotation.unchecked_raw()
+        )
+
+    @classmethod
+    def unchecked(cls) -> Self:
+        """A signature that allows all arguments and return types."""
+        return cls.from_signature(cls.unchecked_raw())

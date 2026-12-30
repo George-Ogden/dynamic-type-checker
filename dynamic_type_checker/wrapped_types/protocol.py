@@ -42,7 +42,9 @@ class ProtocolType(WrappedType):
         def method_wrapper(self: ProtocolTypeCheckingProxy, *args: Any, **kwargs: Any) -> Any:
             return getattr(self.__wrapped__, method_name)(*args, **kwargs)
 
-        signature = Signature.from_function(getattr(self.protocol, method_name))
+        signature = Signature.from_function(
+            getattr(self.protocol, method_name), allow_subtyping=True
+        )
         return signature.wrap(method_wrapper)  # mypy: ignore[arg-type]
 
     def check(self, obj: object) -> bool:
