@@ -33,7 +33,7 @@ from .test_utils import (
     RecursiveUnionType,
     ZeroOrOneUnion,
     a_function,
-    replace_id,
+    format_error,
 )
 from .validate_type import validate_type
 
@@ -327,7 +327,7 @@ def test_validate_type(typ: Any, error_cls: type[Exception] | None, error_msg: s
     else:
         with pt.raises((MalformedTypeError, UnknownTypeError)) as e:
             validate_type(typ)
-        assert replace_id(str(e.value)) == error_msg
+        assert format_error(e.value) == error_msg
         if isinstance(e.value, _NestedError):
             assert type(e.value.error) is error_cls
         else:

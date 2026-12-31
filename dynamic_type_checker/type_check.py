@@ -1,5 +1,5 @@
 from collections.abc import Callable
-import types
+import inspect
 import typing
 from typing import Any, Protocol, overload
 import warnings
@@ -56,7 +56,7 @@ def _type_check[**P, R](
     _validate_arguments: bool = True,
     _validate_return: bool = True,
 ) -> Callable[P, R]:
-    if not isinstance(f, (types.FunctionType, classmethod, staticmethod)):
+    if not (inspect.isfunction(f) or inspect.ismethoddescriptor(f)):
         raise NotImplementedError(
             f"Currently, only functions are supported by `type_check`, got {quote_value(f)}."
         )

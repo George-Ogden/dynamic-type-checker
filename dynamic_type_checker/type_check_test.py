@@ -38,6 +38,7 @@ from .test_utils import (
     ScopedTypeVariables,
     binary_overloaded_function,
     double_bounded,
+    format_error,
     fully_mixed_function,
     incorrect_default_argument_function,
     incorrect_default_arguments_function,
@@ -105,7 +106,7 @@ from .wrapped_types.signature import Signature
 def test_type_check_non_function(obj: Any, error_msg: str) -> None:
     with pt.raises(NotImplementedError) as e:
         type_check(obj)
-    assert replace_id(str(e.value)) == error_msg
+    assert format_error(e.value) == error_msg
 
 
 def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) -> None:
@@ -1025,6 +1026,28 @@ class ClassWithDifferentDescriptors:
             return x - 0.5
         return x
 
+    @type_check  # ty: ignore[invalid-argument-type]
+    @classmethod
+    @functools.cache
+    def cached_function(cls, x: str) -> int:
+        if not x:
+            return None  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+        return 0
+
+    @overload
+    def cached_overloaded_function(self, x: int) -> int: ...
+
+    @overload
+    def cached_overloaded_function(self, x: str) -> str: ...
+
+    @type_check
+    @functools.cache  # ruff: ignore[cached-instance-method]
+    def cached_overloaded_function(self, x: Any) -> Any:
+        return str(x)
+
+
+class_with_different_descriptors = ClassWithDifferentDescriptors()
+
 
 @pt.mark.parametrize(
     "fn, inputs, expected",
@@ -1147,6 +1170,29 @@ class ClassWithDifferentDescriptors:
             ((2,), {}),
             OverloadReturnTypeCheckingError,
         ),
+        (ClassWithDifferentDescriptors.cached_function, (("x",), {}), 0),
+        (ClassWithDifferentDescriptors.cached_function, (("y",), {}), 0),
+        (
+            ClassWithDifferentDescriptors.cached_function,
+            ((None,), {}),
+            FunctionArgumentsTypeCheckingError,
+        ),
+        (
+            ClassWithDifferentDescriptors.cached_function,
+            (("",), {}),
+            FunctionReturnTypeCheckingError,
+        ),
+        (class_with_different_descriptors.cached_overloaded_function, (("",), {}), ""),
+        (
+            class_with_different_descriptors.cached_overloaded_function,
+            ((None,), {}),
+            NoMatchingOverloadError,
+        ),
+        (
+            class_with_different_descriptors.cached_overloaded_function,
+            ((5,), {}),
+            OverloadReturnTypeCheckingError,
+        ),
     ],
 )
 def test_type_check_function_already_wrapped(
@@ -1157,7 +1203,7 @@ def test_type_check_function_already_wrapped(
 
 
 @pt.mark.typed
-def test_type_check_cached_function() -> None:
+def test_cache_type_check_function() -> None:
 
     def uncached_function(x: Any, y: int) -> int:
         return x
@@ -1790,10 +1836,19 @@ def catch_strict[**P](
                 "Error while type checking return value from 'ClassWithDifferentDescriptors.overloaded_classmethod'↩ - Return expected `int`, received `2.5`↩ Arguments matched overload 1↩ The overloads are↩ 1. `ClassWithDifferentDescriptors.overloaded_classmethod(cls, x: int) -> int`↩ 2. `ClassWithDifferentDescriptors.overloaded_classmethod(cls, x: str) -> str`"
             ),
         ),
+        (
+            catch_strict(
+                class_with_different_descriptors.cached_overloaded_function,  # mypy: ignore[arg-type]
+                None,  # ty: ignore[invalid-argument-type]
+            ),
+            snapshot(
+                "No overload matched `ClassWithDifferentDescriptors.cached_overloaded_function(<dynamic_type_checker.type_check_test.ClassWithDifferentDescriptors object at [ID]>, None)`↩ The overloads are↩ 1. `ClassWithDifferentDescriptors.cached_overloaded_function(self, x: int) -> int`↩ 2. `ClassWithDifferentDescriptors.cached_overloaded_function(self, x: str) -> str`"
+            ),
+        ),
     ],
 )
 def test_check_function_error_msg(error: DynamicTypeCheckingError, error_msg: str) -> None:
-    assert str(error).replace("\n", "↩ ") == error_msg
+    assert format_error(error) == error_msg
 
 
 @pt.mark.typed
