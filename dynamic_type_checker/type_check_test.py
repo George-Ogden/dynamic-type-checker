@@ -907,8 +907,8 @@ class ClassWithManyVariants:
     @classmethod
     @overload
     def overloaded_class_method(cls) -> int: ...
-    @classmethod
     @overload
+    @classmethod
     def overloaded_class_method(cls, x: int, /) -> int: ...
     @classmethod
     @type_check
@@ -939,6 +939,36 @@ class ClassWithDifferentDescriptors:
     @classmethod
     def inaccurate_classmethod(cls, x: str) -> int:
         return x  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+    @overload
+    @classmethod
+    def overloaded_classmethod(cls, x: int) -> int: ...
+
+    @classmethod
+    @overload
+    def overloaded_classmethod(cls, x: str) -> str: ...
+
+    @type_check
+    @classmethod
+    def overloaded_classmethod(cls, x: Any) -> Any:
+        if isinstance(x, int):
+            return x + 0.5
+        return x
+
+    @overload
+    @staticmethod
+    def overloaded_staticmethod(x: int) -> int: ...
+
+    @staticmethod
+    @overload
+    def overloaded_staticmethod(x: str) -> str: ...
+
+    @type_check
+    @staticmethod
+    def overloaded_staticmethod(x: Any) -> Any:
+        if isinstance(x, int):
+            return x - 0.5
+        return x
 
 
 @pt.mark.parametrize(
@@ -1050,6 +1080,17 @@ class ClassWithDifferentDescriptors:
             ClassWithDifferentDescriptors.inaccurate_classmethod,
             (("x",), {}),
             FunctionReturnTypeCheckingError,
+        ),
+        (ClassWithDifferentDescriptors.overloaded_staticmethod, (("x",), {}), "x"),
+        (
+            ClassWithDifferentDescriptors.overloaded_staticmethod,
+            ((2.0,), {}),
+            NoMatchingOverloadError,
+        ),
+        (
+            ClassWithDifferentDescriptors.overloaded_staticmethod,
+            ((2,), {}),
+            OverloadReturnTypeCheckingError,
         ),
     ],
 )
@@ -1677,6 +1718,21 @@ def catch_strict[**P](
             catch_strict(ClassWithDifferentDescriptors.inaccurate_staticmethod, "oops"),
             snapshot(
                 "Error while type checking return value from 'inaccurate_staticmethod'↩ - Return expected `int`, received `'oops'`↩ Signature is `inaccurate_staticmethod(x: str) -> int`"
+            ),
+        ),
+        (
+            catch_strict(
+                ClassWithDifferentDescriptors.overloaded_staticmethod,
+                None,  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            ),
+            snapshot(
+                "No overload matched `overloaded_staticmethod(None)`↩ The overloads are↩ 1. `overloaded_staticmethod(x: int) -> int`↩ 2. `overloaded_staticmethod(x: str) -> str`"
+            ),
+        ),
+        (
+            catch_strict(ClassWithDifferentDescriptors.overloaded_classmethod, 2),
+            snapshot(
+                "Error while type checking return value from 'overloaded_classmethod'↩ - Return expected `int`, received `2.5`↩ Arguments matched overload 1↩ The overloads are↩ 1. `overloaded_classmethod(cls, x: int) -> int`↩ 2. `overloaded_classmethod(cls, x: str) -> str`"
             ),
         ),
     ],

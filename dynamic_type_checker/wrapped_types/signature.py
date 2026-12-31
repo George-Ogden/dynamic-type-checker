@@ -34,8 +34,9 @@ class Signature(CallableType):
         ignore_return: bool = False,
         allow_subtyping: bool = False,
     ) -> Self:
+        function = getattr(f, "__func__", f)
         return cls.from_signature(
-            signature=inspect.signature(f),
+            signature=inspect.signature(function),
             ignore_parameters=ignore_parameters,
             ignore_return=ignore_return,
             allow_subtyping=allow_subtyping,

@@ -1,5 +1,4 @@
 from collections.abc import Callable, Iterable
-import types
 from types import SimpleNamespace
 import typing
 from typing import Literal, Self, cast
@@ -39,7 +38,7 @@ class OverloadedSignature:
         return tuple(
             cls(
                 Signature.from_callable(
-                    cast(types.FunctionType, overload),
+                    getattr(overload, "__func__", overload),
                     ignore_parameters=ignore_parameters,
                     ignore_return=ignore_return,
                 ),
@@ -79,12 +78,13 @@ class OverloadedFunctionType(CallableType):
         ignore_return: bool = False,
         allow_subtyping: bool = False,
     ) -> Self:
-        if f is typing._overload_dummy:  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
+        function = getattr(f, "__func__", f)
+        if function is typing._overload_dummy:  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
             raise ValueError(
                 "Trying to look up overloads on an overloaded function with no implementation. Please add an empty implementation."
             )
         fallback_signature = Signature.from_callable(
-            f,
+            function,
             ignore_parameters=ignore_parameters,
             ignore_return=ignore_return,
             allow_subtyping=allow_subtyping,
