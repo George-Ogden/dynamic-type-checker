@@ -1,5 +1,6 @@
 # mypy: disable-error-code="abstract,type-abstract"
 from collections.abc import Callable, Collection, Sequence, Sized
+import inspect
 import typing
 from typing import Any, Protocol, runtime_checkable
 
@@ -47,11 +48,20 @@ class RuntimeCheckableFlatProtocol(Protocol):
 
 
 class NumberLetterCorrectSubclass(RuntimeCheckableFlatProtocol):
+    def __init__(self, attrs: dict[str, Any] | None = None) -> None:
+        if attrs is None:
+            attrs = {}
+        for k, v in attrs.items():
+            setattr(self, k, v)
+
     def number(self) -> int:
         return 3
 
     def letter(self) -> str:
         return "x"
+
+    def extra(self) -> None:
+        return None
 
 
 class NumberLetterCorrectImplementation:
@@ -60,6 +70,9 @@ class NumberLetterCorrectImplementation:
 
     def letter(self) -> str:
         return "x"
+
+    def __call__(self, x: str) -> int:
+        return len(x)
 
 
 class NumberLetterIncorrectImplementation:
@@ -145,6 +158,18 @@ number_letter_subtype = NumberLetterSubtypeImplementation()
         (number_letter_subtype, lambda obj: obj.number(), 0),
         (number_letter_subtype, lambda obj: obj.letter(10), 10),
         (number_letter_subtype, lambda obj: obj.number("m"), "m"),
+        (correct_number_letter_subclass, lambda obj: obj.extra(), None),
+        (
+            NumberLetterCorrectSubclass(dict(x=1)),
+            lambda obj: obj.x,  # mypy: ignore[attr-defined]
+            1,
+        ),
+        (
+            NumberLetterCorrectSubclass(dict(y="no")),
+            lambda obj: obj.y,  # mypy: ignore[attr-defined]
+            "no",
+        ),
+        (correct_number_letter, lambda obj: obj("abcd"), 4),
     ],
 )
 def test_runtime_checkable_flat_protocol[T](
@@ -202,7 +227,11 @@ and_monoid = AndMonoid()
         (dividing_monoid, lambda obj: None, ProtocolIsInstanceCheckError),
         (and_monoid, lambda obj: obj.identity(), FunctionReturnTypeCheckingError),
         (and_monoid, lambda obj: obj.combine(2, 3), True),
-        (and_monoid, lambda obj: obj.combine(2.0, 3.5), FunctionReturnTypeCheckingError),
+        (
+            and_monoid,
+            lambda obj: obj.combine(2.0, 3.5),  # mypy: ignore[arg-type]
+            FunctionReturnTypeCheckingError,
+        ),
         (and_monoid, lambda obj: obj.combine(left=2.0, right=3.5), True),  # mypy: ignore[arg-type]
         (and_monoid, lambda obj: obj.combine(2.0, None), False),  # mypy: ignore[arg-type]
     ],
@@ -268,3 +297,33 @@ def test_protocol_is_not_protocol() -> None:
 @pt.mark.typed
 def test_instance_is_not_protocol() -> None:
     assert ProtocolType.from_annotation(NumberLetterInstanceImplementation) is None
+
+
+@pt.mark.typed
+def test_protocol_wrapping(subtests: pt.Subtests) -> None:
+    raw = NumberLetterCorrectImplementation()
+    typ = ProtocolType.from_annotation(RuntimeCheckableFlatProtocol)
+    assert typ is not None
+    wrapped = typ.wrap(raw)
+
+    with subtests.test("equality"):
+        assert raw is not wrapped
+        assert raw == wrapped
+        assert raw is wrapped.__wrapped__  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
+
+    with subtests.test("display"):
+        assert str(wrapped) == str(raw)
+        assert repr(wrapped) == repr(raw)
+
+    with subtests.test("doc"):
+        assert inspect.getdoc(wrapped) == inspect.getdoc(raw)
+
+    with subtests.test("subtyping"):
+        assert isinstance(wrapped, type(raw))
+
+    with subtests.test("signature"):
+        assert inspect.signature(wrapped) == inspect.signature(raw)
+
+    with subtests.test("source"), pt.raises(TypeError):
+        # Cannot get the source of an object.
+        inspect.getsource(raw)

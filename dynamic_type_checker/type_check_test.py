@@ -1619,14 +1619,17 @@ def test_check_function_wrapping_properties(subtests: pt.Subtests) -> None:
 
     type_checked_foo = type_check(foo)
 
+    with subtests.test("equality"):
+        assert type_checked_foo == foo
+
     with subtests.test("display"):
         assert replace_id(str(type_checked_foo)) == replace_id(str(foo))
 
     with subtests.test("name"):
         assert type_checked_foo.__name__ == foo.__name__  # ty: ignore[missing-attribute]
 
-    with subtests.test("docs"):
-        assert type_checked_foo.__doc__ == foo.__doc__
+    with subtests.test("doc"):
+        assert inspect.getdoc(type_checked_foo) == inspect.getdoc(foo)
 
     with subtests.test("signature"):
         assert inspect.signature(type_checked_foo) == inspect.signature(foo)
