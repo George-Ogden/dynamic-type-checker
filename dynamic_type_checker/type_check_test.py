@@ -1494,7 +1494,7 @@ def catch_strict[**P](
                 FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(str, 0)),
             ),
             snapshot(
-                "Error while type checking return value from 'raw_invalid_property_method'↩ - Return expected `str`, received `0`↩ Signature is `raw_invalid_property_method(self) -> str`"
+                "Error while type checking return value from 'ClassWithManyVariants.raw_invalid_property_method'↩ - Return expected `str`, received `0`↩ Signature is `ClassWithManyVariants.raw_invalid_property_method(self) -> str`"
             ),
         ),
         (
@@ -1696,13 +1696,13 @@ def catch_strict[**P](
                 "oops",  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             ),
             snapshot(
-                "Error while type checking arguments in call `accurate_classmethod(<class 'dynamic_type_checker.type_check_test.ClassWithDifferentDescriptors'>, 'oops')`↩ - Parameter `x: int` received `'oops'`↩ Signature is `accurate_classmethod(cls, x: int) -> int`"
+                "Error while type checking arguments in call `ClassWithDifferentDescriptors.accurate_classmethod(<class 'dynamic_type_checker.type_check_test.ClassWithDifferentDescriptors'>, 'oops')`↩ - Parameter `x: int` received `'oops'`↩ Signature is `ClassWithDifferentDescriptors.accurate_classmethod(cls, x: int) -> int`"
             ),
         ),
         (
             catch_strict(ClassWithDifferentDescriptors.inaccurate_classmethod, "oops"),
             snapshot(
-                "Error while type checking return value from 'inaccurate_classmethod'↩ - Return expected `int`, received `'oops'`↩ Signature is `inaccurate_classmethod(cls, x: str) -> int`"
+                "Error while type checking return value from 'ClassWithDifferentDescriptors.inaccurate_classmethod'↩ - Return expected `int`, received `'oops'`↩ Signature is `ClassWithDifferentDescriptors.inaccurate_classmethod(cls, x: str) -> int`"
             ),
         ),
         (
@@ -1711,13 +1711,13 @@ def catch_strict[**P](
                 "oops",  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             ),
             snapshot(
-                "Error while type checking arguments in call `accurate_staticmethod('oops')`↩ - Parameter `x: int` received `'oops'`↩ Signature is `accurate_staticmethod(x: int) -> int`"
+                "Error while type checking arguments in call `ClassWithDifferentDescriptors.accurate_staticmethod('oops')`↩ - Parameter `x: int` received `'oops'`↩ Signature is `ClassWithDifferentDescriptors.accurate_staticmethod(x: int) -> int`"
             ),
         ),
         (
             catch_strict(ClassWithDifferentDescriptors.inaccurate_staticmethod, "oops"),
             snapshot(
-                "Error while type checking return value from 'inaccurate_staticmethod'↩ - Return expected `int`, received `'oops'`↩ Signature is `inaccurate_staticmethod(x: str) -> int`"
+                "Error while type checking return value from 'ClassWithDifferentDescriptors.inaccurate_staticmethod'↩ - Return expected `int`, received `'oops'`↩ Signature is `ClassWithDifferentDescriptors.inaccurate_staticmethod(x: str) -> int`"
             ),
         ),
         (
@@ -1726,13 +1726,13 @@ def catch_strict[**P](
                 None,  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
             ),
             snapshot(
-                "No overload matched `overloaded_staticmethod(None)`↩ The overloads are↩ 1. `overloaded_staticmethod(x: int) -> int`↩ 2. `overloaded_staticmethod(x: str) -> str`"
+                "No overload matched `ClassWithDifferentDescriptors.overloaded_staticmethod(None)`↩ The overloads are↩ 1. `ClassWithDifferentDescriptors.overloaded_staticmethod(x: int) -> int`↩ 2. `ClassWithDifferentDescriptors.overloaded_staticmethod(x: str) -> str`"
             ),
         ),
         (
             catch_strict(ClassWithDifferentDescriptors.overloaded_classmethod, 2),
             snapshot(
-                "Error while type checking return value from 'overloaded_classmethod'↩ - Return expected `int`, received `2.5`↩ Arguments matched overload 1↩ The overloads are↩ 1. `overloaded_classmethod(cls, x: int) -> int`↩ 2. `overloaded_classmethod(cls, x: str) -> str`"
+                "Error while type checking return value from 'ClassWithDifferentDescriptors.overloaded_classmethod'↩ - Return expected `int`, received `2.5`↩ Arguments matched overload 1↩ The overloads are↩ 1. `ClassWithDifferentDescriptors.overloaded_classmethod(cls, x: int) -> int`↩ 2. `ClassWithDifferentDescriptors.overloaded_classmethod(cls, x: str) -> str`"
             ),
         ),
     ],

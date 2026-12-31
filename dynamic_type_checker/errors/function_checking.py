@@ -139,7 +139,7 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
 
     @property
     def function_name(self) -> str:
-        return self.function.__name__  # ty: ignore[missing-attribute]
+        return self.function.__qualname__  # ty: ignore[missing-attribute]
 
     @property
     def signature_info(self) -> str:
