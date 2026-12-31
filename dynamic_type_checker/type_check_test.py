@@ -7,7 +7,7 @@ import typing
 from typing import Any, Literal, overload
 
 from frozendict import frozendict
-from inline_snapshot import snapshot
+from inline_snapshot import get_snapshot_value, snapshot
 import pytest as pt
 from utils import unreachable
 from utils.test_utils import check_for_errors
@@ -866,6 +866,61 @@ def test_no_type_check_checked_function_warning() -> None:
     unchecked_function(1.5j)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
+@pt.mark.typed
+def test_no_type_check_combined_with_classmethod(subtests: pt.Subtests) -> None:
+    expected = snapshot(
+        "Trying to type check a function decorated with `@no_type_check`. `test_no_type_check_combined_with_classmethod.<locals>.C1.c1` will not be type checked."
+    )
+    with subtests.test("type check on no type check on classmethod"):
+        with pt.warns(DisabledTypeCheckingWarning) as record:
+
+            class C1:
+                @type_check
+                @typing.no_type_check
+                @classmethod
+                def c1(cls) -> None: ...
+
+        assert len(record) == 1
+        w = record[0]
+        assert str(w.message) == expected
+        assert w.filename == __file__
+
+    with subtests.test("type check on classmethod on no type check"):
+        with pt.warns(DisabledTypeCheckingWarning) as record:
+
+            class C2:
+                @type_check
+                @classmethod
+                @typing.no_type_check
+                def c2(cls) -> None: ...
+
+        assert len(record) == 1
+        w = record[0]
+        assert str(w.message) == get_snapshot_value(expected).replace("1", "2")
+        assert w.filename == __file__
+
+    with subtests.test("no type check on type check on classmethod"):
+
+        class C3:
+            @typing.no_type_check
+            @type_check
+            @classmethod
+            def c3(cls, x: int) -> None: ...
+
+        C3.c3(None)  # ty: ignore[invalid-argument-type]
+
+    with subtests.test("no type check on classmethod on type check "):
+
+        class C4:
+            @typing.no_type_check
+            @classmethod
+            @type_check
+            def c4(cls, x: int) -> None: ...
+
+        with pt.raises(FunctionTypeCheckingError):
+            C4.c4(None)  # ty: ignore[invalid-argument-type]
+
+
 class ClassWithManyVariants:
     def raw_static_method(a: int, *, r: Any = 0) -> int:  # mypy: ignore[misc]  # ruff: ignore[instance-method-receiver-not-named-self]
         return r
@@ -1722,8 +1777,8 @@ def catch_strict[**P](
         ),
         (
             catch_strict(
-                ClassWithDifferentDescriptors.overloaded_staticmethod,
-                None,  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+                ClassWithDifferentDescriptors.overloaded_staticmethod,  # mypy: ignore[arg-type]
+                None,  # ty: ignore[invalid-argument-type]
             ),
             snapshot(
                 "No overload matched `ClassWithDifferentDescriptors.overloaded_staticmethod(None)`↩ The overloads are↩ 1. `ClassWithDifferentDescriptors.overloaded_staticmethod(x: int) -> int`↩ 2. `ClassWithDifferentDescriptors.overloaded_staticmethod(x: str) -> str`"
