@@ -45,11 +45,15 @@ class CallableType(WrappedType, abc.ABC):
         *,
         ignore_parameters: bool = False,
         ignore_return: bool = False,
+        allow_subtyping: bool = False,
     ) -> CallableType:
         from .overload import OverloadedFunctionType
 
         overloaded_type = OverloadedFunctionType.from_function(
-            f, ignore_parameters=ignore_parameters, ignore_return=ignore_return
+            f,
+            ignore_parameters=ignore_parameters,
+            ignore_return=ignore_return,
+            allow_subtyping=allow_subtyping,
         )
         if not overloaded_type.overloaded_signatures:
             return overloaded_type.implementation_signature

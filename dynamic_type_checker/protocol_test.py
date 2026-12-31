@@ -1,14 +1,18 @@
 # mypy: disable-error-code="abstract,type-abstract"
+# ty: ignore[useless-overload-body]
 from collections.abc import Callable, Collection, Sequence, Sized
 import inspect
 import typing
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, overload, runtime_checkable
 
 import pytest as pt
 from utils.test_utils import check_for_errors
 
 from .errors import DynamicTypeCheckingError, FunctionTypeCheckingError
-from .errors.function_checking import FunctionReturnTypeCheckingError
+from .errors.function_checking import (
+    FunctionReturnTypeCheckingError,
+    OverloadReturnTypeCheckingError,
+)
 from .errors.protocol import ProtocolIsInstanceCheckError, ProtocolTypeCheckingError
 from .wrapped_types.protocol import ProtocolType
 
@@ -272,6 +276,89 @@ def not_callable_protocol_function(name: Sized) -> float:
 )
 def test_callable_protocol[T](object: T, validation: Callable[[T], Any], expected: Any) -> None:
     validate_protocol(CallableProtocol, object, validation, expected)
+
+
+class OverloadedProtocol(Protocol):
+    @overload
+    def mirror(self, x: int, /) -> int:
+        raise NotImplementedError()
+
+    @overload
+    def mirror(self, x: str, /) -> str:
+        raise NotImplementedError()
+
+    @overload
+    def mirror(self, x: None, /) -> None:
+        raise NotImplementedError()
+
+    @overload
+    def mirror_with_fallback(self, x: int, /) -> int:
+        raise NotImplementedError()
+
+    @overload
+    def mirror_with_fallback(self, x: str, /) -> str:
+        raise NotImplementedError()
+
+    @overload
+    def mirror_with_fallback(self, x: None, /) -> None:
+        raise NotImplementedError()
+
+    def mirror_with_fallback(self, x: Any, /) -> Any:
+        raise NotImplementedError()
+
+
+class IdentityImplementation:
+    def mirror(self, x: Any) -> Any:
+        return x
+
+    def mirror_with_fallback(self, x: Any) -> Any:
+        return x
+
+
+class IdentityImplementationWithError:
+    def mirror(self, x: Any) -> Any:
+        if isinstance(x, int | float):
+            return None
+        return x
+
+    def mirror_with_fallback(self, x: Any) -> Any:
+        return self.mirror(x)
+
+
+@pt.mark.parametrize(
+    "object, validation, expected",
+    [
+        (IdentityImplementation(), lambda i: i.mirror(0), 0),
+        (IdentityImplementation(), lambda i: i.mirror("0"), "0"),
+        (IdentityImplementation(), lambda i: i.mirror(None), None),
+        (IdentityImplementation(), lambda i: i.mirror(55.5), 55.5),
+        (IdentityImplementation(), lambda i: i.mirror(x=0), 0),
+        (IdentityImplementationWithError(), lambda i: i.mirror(0), OverloadReturnTypeCheckingError),
+        (IdentityImplementationWithError(), lambda i: i.mirror("0"), "0"),
+        (
+            IdentityImplementationWithError(),
+            lambda i: i.mirror(0, 1),  # mypy: ignore[call-arg]
+            TypeError,
+        ),
+        (IdentityImplementationWithError(), lambda i: i.mirror(None), None),
+        (IdentityImplementationWithError(), lambda i: i.mirror(55.5), None),
+        (IdentityImplementationWithError(), lambda i: i.mirror(x=0), None),
+        (
+            IdentityImplementationWithError(),
+            lambda i: i.mirror_with_fallback(0),
+            OverloadReturnTypeCheckingError,
+        ),
+        (IdentityImplementationWithError(), lambda i: i.mirror_with_fallback("0"), "0"),
+        (
+            IdentityImplementationWithError(),
+            lambda i: i.mirror_with_fallback(0, 1),  # mypy: ignore[call-arg]
+            TypeError,
+        ),
+        (IdentityImplementationWithError(), lambda i: i.mirror_with_fallback(None), None),
+    ],
+)
+def test_overloaded_protocol[T](object: T, validation: Callable[[T], Any], expected: Any) -> None:
+    validate_protocol(OverloadedProtocol, object, validation, expected)
 
 
 class EmptyProtocol(Protocol): ...
