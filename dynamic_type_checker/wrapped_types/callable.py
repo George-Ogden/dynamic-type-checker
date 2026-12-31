@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import abc
+from collections.abc import Callable
 import inspect
 import types
 from typing import Any, Self, cast
@@ -38,9 +39,9 @@ class CallableType(WrappedType, abc.ABC):
         raise NotImplementedError()
 
     @classmethod
-    def from_function(
+    def from_callable(
         cls,
-        f: types.FunctionType,
+        f: Callable,
         /,
         *,
         ignore_parameters: bool = False,
@@ -49,7 +50,7 @@ class CallableType(WrappedType, abc.ABC):
     ) -> CallableType:
         from .overload import OverloadedFunctionType
 
-        overloaded_type = OverloadedFunctionType.from_function(
+        overloaded_type = OverloadedFunctionType.from_callable(
             f,
             ignore_parameters=ignore_parameters,
             ignore_return=ignore_return,
@@ -59,7 +60,7 @@ class CallableType(WrappedType, abc.ABC):
             return overloaded_type.implementation_signature
         return overloaded_type
 
-    def wrap(self, f: types.FunctionType, /) -> types.FunctionType:
+    def wrap(self, f: Callable, /) -> types.FunctionType:
         with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
             self.validate_default_arguments()
 

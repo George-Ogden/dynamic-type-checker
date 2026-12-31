@@ -38,7 +38,7 @@ class OverloadedSignature:
     ) -> tuple[Self, ...]:
         return tuple(
             cls(
-                Signature.from_function(
+                Signature.from_callable(
                     cast(types.FunctionType, overload),
                     ignore_parameters=ignore_parameters,
                     ignore_return=ignore_return,
@@ -70,9 +70,9 @@ class OverloadedFunctionType(CallableType):
     allow_subtyping: bool
 
     @classmethod
-    def from_function(
+    def from_callable(
         cls,
-        f: types.FunctionType,
+        f: Callable,
         /,
         *,
         ignore_parameters: bool = False,
@@ -83,7 +83,7 @@ class OverloadedFunctionType(CallableType):
             raise ValueError(
                 "Trying to look up overloads on an overloaded function with no implementation. Please add an empty implementation."
             )
-        fallback_signature = Signature.from_function(
+        fallback_signature = Signature.from_callable(
             f,
             ignore_parameters=ignore_parameters,
             ignore_return=ignore_return,

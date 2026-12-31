@@ -9,6 +9,7 @@ from typing import Any, Literal, overload
 from frozendict import frozendict
 from inline_snapshot import snapshot
 import pytest as pt
+from utils import unreachable
 from utils.test_utils import check_for_errors
 
 from .errors import DynamicTypeCheckingError
@@ -90,20 +91,6 @@ from .wrapped_types.signature import Signature
             bool,
             snapshot(
                 "Currently, only functions are supported by `type_check`, got `<class 'bool'>`."
-            ),
-        ),
-        # classmethod
-        (
-            classmethod(positional_only_arg_fn),  # mypy: ignore[arg-type]
-            snapshot(
-                "Currently, only functions are supported by `type_check`, got `<classmethod(<function positional_only_arg_fn at [ID]>)>`."
-            ),
-        ),
-        # staticmethod
-        (
-            staticmethod(keyword_arg_fn),
-            snapshot(
-                "Currently, only functions are supported by `type_check`, got `<staticmethod(<function keyword_arg_fn at [ID]>)>`."
             ),
         ),
         # property
@@ -226,8 +213,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             keyword_arg_fn,
             ((), dict(idx=0, seq=("string",))),
-            FunctionTypeCheckingError._from_function(
-                keyword_arg_fn,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                keyword_arg_fn,
                 FunctionReturnTypeCheckingError(
                     InvalidReturnValue._from_annotation(float, "string")
                 ),
@@ -258,8 +245,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             variadic_arg_function,
             (("b", "a"), {}),
-            FunctionTypeCheckingError._from_function(
-                variadic_arg_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                variadic_arg_function,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -490,8 +477,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             binary_overloaded_function,
             ((False, False), {}),
-            OverloadTypeCheckingError._from_function(
-                binary_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                binary_overloaded_function,
                 OverloadReturnTypeCheckingError(
                     InvalidReturnValue._from_annotation(Literal[True], False), 2
                 ),
@@ -502,8 +489,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             binary_overloaded_function,
             ((True, True), {}),
-            OverloadTypeCheckingError._from_function(
-                binary_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                binary_overloaded_function,
                 OverloadReturnTypeCheckingError(
                     InvalidReturnValue._from_annotation(Literal[False], True), 1
                 ),
@@ -512,8 +499,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             binary_overloaded_function,
             ((True, True, True), {}),
-            FunctionTypeCheckingError._from_function(
-                binary_overloaded_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                binary_overloaded_function,
                 FunctionBindingError(
                     FunctionArguments((True, True, True)),  # mypy: ignore[arg-type]
                     TypeError("too many positional arguments"),
@@ -524,8 +511,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
             binary_overloaded_function,
             ((3, -1), {}),
             FunctionTypeCheckingError(
-                binary_overloaded_function,  # mypy: ignore[arg-type]
-                Signature.from_function(binary_overloaded_function),  # mypy: ignore[arg-type]
+                binary_overloaded_function,
+                Signature.from_callable(binary_overloaded_function),
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -552,8 +539,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             widening_overloaded_function,
             ((), {}),
-            OverloadTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 OverloadReturnTypeCheckingError(
                     InvalidReturnValue._from_annotation(Literal[0], 1), 1
                 ),
@@ -563,16 +550,16 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             widening_overloaded_function,
             ((3.5,), {}),
-            OverloadTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 OverloadReturnTypeCheckingError(InvalidReturnValue._from_annotation(int, 4.5), 2),
             ),
         ),
         (
             widening_overloaded_function,
             ((3.5j,), {}),
-            FunctionTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 FunctionReturnTypeCheckingError(
                     InvalidReturnValue._from_annotation(int | float, 1 + 3.5j)
                 ),
@@ -581,8 +568,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             widening_overloaded_function,
             ((), dict(x=3)),
-            FunctionTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 FunctionBindingError(
                     FunctionArguments(
                         (),
@@ -595,8 +582,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             widening_overloaded_function,
             ((1, 2, 3), {}),
-            OverloadTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 NoMatchingOverloadError(
                     FunctionArguments(
                         (1, 2, 3),  # mypy: ignore[arg-type]
@@ -608,8 +595,8 @@ def validate_type_checked_function_call(call: Callable[[], Any], expected: Any) 
         (
             widening_overloaded_function,
             ((1, 2, 3, 4), {}),
-            OverloadTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 NoMatchingOverloadError(
                     FunctionArguments(
                         (1, 2, 3, 4),  # mypy: ignore[arg-type]
@@ -801,8 +788,8 @@ def test_type_check_function(
             ((True, 3), {}),
             dict(validate_arguments=False),
             FunctionTypeCheckingError(
-                binary_overloaded_function,  # mypy: ignore[arg-type]
-                Signature.from_function(binary_overloaded_function),  # mypy: ignore[arg-type]
+                binary_overloaded_function,
+                Signature.from_callable(binary_overloaded_function),
                 FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(bool, 3)),
             ),
         ),
@@ -932,6 +919,28 @@ class ClassWithManyVariants:
 class_with_many_variants = ClassWithManyVariants()
 
 
+class ClassWithDifferentDescriptors:
+    @type_check
+    @staticmethod
+    def accurate_staticmethod(x: int) -> int:
+        return x
+
+    @type_check
+    @staticmethod
+    def inaccurate_staticmethod(x: str) -> int:
+        return x  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+    @type_check
+    @classmethod
+    def accurate_classmethod(cls, x: int) -> int:
+        return x
+
+    @type_check
+    @classmethod
+    def inaccurate_classmethod(cls, x: str) -> int:
+        return x  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+
 @pt.mark.parametrize(
     "fn, inputs, expected",
     [
@@ -942,8 +951,8 @@ class_with_many_variants = ClassWithManyVariants()
         (
             ClassWithManyVariants.static_method,
             (("3",), {}),
-            FunctionTypeCheckingError._from_function(
-                ClassWithManyVariants.raw_static_method,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                ClassWithManyVariants.raw_static_method,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -961,8 +970,8 @@ class_with_many_variants = ClassWithManyVariants()
         (
             ClassWithManyVariants.class_method,
             ((0,), dict(r=None)),
-            FunctionTypeCheckingError._from_function(
-                ClassWithManyVariants.raw_class_method,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                ClassWithManyVariants.raw_class_method,
                 FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(int, None)),
             ),
         ),
@@ -986,8 +995,8 @@ class_with_many_variants = ClassWithManyVariants()
         (
             class_with_many_variants.instance_method,
             ((7.5,), {}),
-            FunctionTypeCheckingError._from_function(
-                class_with_many_variants.instance_method,  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            FunctionTypeCheckingError._from_callable(
+                class_with_many_variants.instance_method,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1019,6 +1028,29 @@ class_with_many_variants = ClassWithManyVariants()
             OverloadReturnTypeCheckingError,
         ),
         (ClassWithManyVariants().overloaded_class_method, ((1, 2), {}), NoMatchingOverloadError),
+        # Different descriptors
+        (ClassWithDifferentDescriptors.accurate_staticmethod, ((3,), {}), 3),
+        (
+            ClassWithDifferentDescriptors.accurate_staticmethod,
+            (("x",), {}),
+            FunctionArgumentsTypeCheckingError,
+        ),
+        (
+            ClassWithDifferentDescriptors.inaccurate_staticmethod,
+            (("x",), {}),
+            FunctionReturnTypeCheckingError,
+        ),
+        (ClassWithDifferentDescriptors.accurate_classmethod, ((3,), {}), 3),
+        (
+            ClassWithDifferentDescriptors.accurate_classmethod,
+            (("x",), {}),
+            FunctionArgumentsTypeCheckingError,
+        ),
+        (
+            ClassWithDifferentDescriptors.inaccurate_classmethod,
+            (("x",), {}),
+            FunctionReturnTypeCheckingError,
+        ),
     ],
 )
 def test_type_check_function_already_wrapped(
@@ -1122,12 +1154,22 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
     raise AssertionError("unreachable")
 
 
+def catch_strict[**P](
+    func: Callable[P, Any], /, *args: P.args, **kwargs: P.kwargs
+) -> DynamicTypeCheckingError:
+    try:
+        func(*args, **kwargs)
+    except DynamicTypeCheckingError as e:
+        return e
+    return unreachable()
+
+
 @pt.mark.parametrize(
     "error, error_msg",
     [
         (
-            FunctionTypeCheckingError._from_function(
-                positional_only_arg_fn,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                positional_only_arg_fn,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1146,8 +1188,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                fully_mixed_function,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1171,8 +1213,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                untyped_arguments_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                untyped_arguments_function,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1193,8 +1235,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                variadic_arg_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                variadic_arg_function,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1214,8 +1256,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                fully_mixed_function,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1236,8 +1278,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                fully_mixed_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                fully_mixed_function,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1269,8 +1311,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                variadic_kwarg_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                variadic_kwarg_function,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1291,8 +1333,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                keyword_arg_fn,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                keyword_arg_fn,
                 FunctionReturnTypeCheckingError(
                     InvalidReturnValue._from_annotation(float, "string")
                 ),
@@ -1302,8 +1344,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                invalid_return_type_function_with_args,
                 FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(float, 2)),
             ),
             snapshot(
@@ -1311,8 +1353,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                incorrect_default_argument_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                incorrect_default_argument_function,
                 FunctionDefaultArgumentsTypeCheckingError(
                     [
                         InvalidDefaultArgument._from_parameter(
@@ -1328,8 +1370,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                incorrect_default_arguments_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                incorrect_default_arguments_function,
                 FunctionDefaultArgumentsTypeCheckingError(
                     [
                         InvalidDefaultArgument._from_parameter(
@@ -1348,8 +1390,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                lambda x, y=3: None,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                lambda x, y=3: None,
                 FunctionBindingError(
                     FunctionArguments(
                         (),
@@ -1363,8 +1405,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                lambda *xs: xs,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                lambda *xs: xs,
                 FunctionBindingError(
                     FunctionArguments(
                         (),
@@ -1378,8 +1420,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                invalid_return_type_function_with_args,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                invalid_return_type_function_with_args,
                 FunctionBindingError(
                     FunctionArguments(),
                     TypeError(
@@ -1392,8 +1434,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                variadic_arg_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                variadic_arg_function,
                 FunctionBindingError(
                     FunctionArguments(("a", "b", "c")),  # mypy: ignore[arg-type]
                     TypeError(
@@ -1406,8 +1448,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                ClassWithManyVariants.raw_invalid_property_method,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                ClassWithManyVariants.raw_invalid_property_method,
                 FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(str, 0)),
             ),
             snapshot(
@@ -1415,8 +1457,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                binary_overloaded_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                binary_overloaded_function,
                 FunctionReturnTypeCheckingError(InvalidReturnValue._from_annotation(str, 0)),
             ),
             snapshot(
@@ -1424,8 +1466,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                binary_overloaded_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                binary_overloaded_function,
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1444,8 +1486,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            OverloadTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 OverloadReturnTypeCheckingError(
                     InvalidReturnValue._from_annotation(Literal[0], 1), 1
                 ),
@@ -1455,8 +1497,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 FunctionBindingError(
                     FunctionArguments(
                         (),
@@ -1470,8 +1512,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            OverloadTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 NoMatchingOverloadError(
                     FunctionArguments(
                         (2.0,),  # mypy: ignore[arg-type]
@@ -1484,8 +1526,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            OverloadTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 NoMatchingOverloadError(
                     FunctionArguments(
                         (),
@@ -1498,8 +1540,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            OverloadTypeCheckingError._from_function(
-                widening_overloaded_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                widening_overloaded_function,
                 NoMatchingOverloadError(
                     FunctionArguments(
                         (1, "2"),  # mypy: ignore[arg-type]
@@ -1512,8 +1554,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            OverloadTypeCheckingError._from_function(
-                overloaded_function_with_incorrect_default_argument,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                overloaded_function_with_incorrect_default_argument,
                 NoMatchingOverloadError(
                     FunctionArguments(
                         (1, "2")  # mypy: ignore[arg-type]
@@ -1525,8 +1567,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            FunctionTypeCheckingError._from_function(
-                overloaded_function_with_incorrect_default_argument,  # mypy: ignore[arg-type]
+            FunctionTypeCheckingError._from_callable(
+                overloaded_function_with_incorrect_default_argument,
                 FunctionBindingError(
                     FunctionArguments(
                         (1, "2")  # mypy: ignore[arg-type]
@@ -1539,8 +1581,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            OverloadTypeCheckingError._from_function(
-                overloaded_function_with_multiple_incorrect_default_arguments,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                overloaded_function_with_multiple_incorrect_default_arguments,
                 OverloadDefaultArgumentsTypeCheckingError(
                     InvalidDefaultArguments(
                         [
@@ -1562,8 +1604,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            OverloadTypeCheckingError._from_function(
-                overloaded_function_with_multiple_incorrect_default_arguments,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                overloaded_function_with_multiple_incorrect_default_arguments,
                 OverloadDefaultArgumentsTypeCheckingError(
                     InvalidDefaultArguments(
                         [
@@ -1585,8 +1627,8 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             ),
         ),
         (
-            OverloadTypeCheckingError._from_function(
-                one_overload_function,  # mypy: ignore[arg-type]
+            OverloadTypeCheckingError._from_callable(
+                one_overload_function,
                 NoMatchingOverloadError(
                     FunctionArguments(
                         (2.0,)  # mypy: ignore[arg-type]
@@ -1605,6 +1647,36 @@ def generate_error(function: types.FunctionType, /) -> DynamicTypeCheckingError:
             generate_error(double_bounded),  # mypy: ignore[arg-type]
             snapshot(
                 "`tuple[T, U]` is not a valid type. The types `T` and `U` are defined in terms of each other."
+            ),
+        ),
+        (
+            catch_strict(
+                ClassWithDifferentDescriptors.accurate_classmethod,
+                "oops",  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            ),
+            snapshot(
+                "Error while type checking arguments in call `accurate_classmethod(<class 'dynamic_type_checker.type_check_test.ClassWithDifferentDescriptors'>, 'oops')`↩ - Parameter `x: int` received `'oops'`↩ Signature is `accurate_classmethod(cls, x: int) -> int`"
+            ),
+        ),
+        (
+            catch_strict(ClassWithDifferentDescriptors.inaccurate_classmethod, "oops"),
+            snapshot(
+                "Error while type checking return value from 'inaccurate_classmethod'↩ - Return expected `int`, received `'oops'`↩ Signature is `inaccurate_classmethod(cls, x: str) -> int`"
+            ),
+        ),
+        (
+            catch_strict(
+                ClassWithDifferentDescriptors.accurate_staticmethod,
+                "oops",  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            ),
+            snapshot(
+                "Error while type checking arguments in call `accurate_staticmethod('oops')`↩ - Parameter `x: int` received `'oops'`↩ Signature is `accurate_staticmethod(x: int) -> int`"
+            ),
+        ),
+        (
+            catch_strict(ClassWithDifferentDescriptors.inaccurate_staticmethod, "oops"),
+            snapshot(
+                "Error while type checking return value from 'inaccurate_staticmethod'↩ - Return expected `int`, received `'oops'`↩ Signature is `inaccurate_staticmethod(x: str) -> int`"
             ),
         ),
     ],

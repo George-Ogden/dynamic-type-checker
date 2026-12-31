@@ -1,5 +1,5 @@
+from collections.abc import Callable
 import inspect
-import types
 from typing import Self
 
 from attr import field
@@ -25,9 +25,9 @@ class Signature(CallableType):
     allow_subtyping: bool = False
 
     @classmethod
-    def from_function(
+    def from_callable(
         cls,
-        f: types.FunctionType,
+        f: Callable,
         /,
         *,
         ignore_parameters: bool = False,
