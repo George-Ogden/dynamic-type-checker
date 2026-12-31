@@ -8,6 +8,7 @@ dependencies = [
   "attrs>=25.4,<27",
   "frozendict>=2.4.0,<3",
   "typing-extensions>=4.16.0",
+  "wrapt>=2.5.0,<3",
 ]
 dynamic = ["version"]
 

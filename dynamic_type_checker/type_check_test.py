@@ -857,16 +857,26 @@ def test_check_non_checked_function_warning() -> None:
 
 @pt.mark.typed
 def test_check_no_type_check_function_warning() -> None:
-    with pt.warns(DisabledTypeCheckingWarning) as record:
-        checked_no_argument_function = type_check(typing.no_type_check(no_argument_function))
-    assert checked_no_argument_function is no_argument_function
+    try:
+        with pt.warns(DisabledTypeCheckingWarning) as record:
+            checked_no_argument_function = type_check(typing.no_type_check(no_argument_function))
+        assert checked_no_argument_function is no_argument_function
 
-    assert len(record) == 1
-    w = record[0]
-    assert str(w.message) == snapshot(
-        "Trying to type check a function decorated with `@no_type_check`. `no_argument_function` will not be type checked."
-    )
-    assert w.filename == __file__
+        assert len(record) == 1
+        w = record[0]
+        assert str(w.message) == snapshot(
+            "Trying to type check a function decorated with `@no_type_check`. `no_argument_function` will not be type checked."
+        )
+        assert w.filename == __file__
+    finally:
+        del no_argument_function.__no_type_check__  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
+
+
+@pt.mark.typed
+def test_no_type_check_checked_function_warning() -> None:
+    unchecked_function = typing.no_type_check(type_check(positional_only_arg_fn))
+
+    unchecked_function(1.5j)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
 
 class ClassWithManyVariants:
@@ -977,7 +987,7 @@ class_with_many_variants = ClassWithManyVariants()
             class_with_many_variants.instance_method,
             ((7.5,), {}),
             FunctionTypeCheckingError._from_function(
-                ClassWithManyVariants.raw_instance_method,  # mypy: ignore[arg-type]
+                class_with_many_variants.instance_method,  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
                 FunctionArgumentsTypeCheckingError(
                     InvalidArguments(
                         [
@@ -1049,16 +1059,19 @@ def test_type_check_overload(subtests: pt.Subtests) -> None:
     with subtests.test("overload function checked"):
 
         @overload
-        def foo() -> None: ...
+        @type_check
+        def foo(x: int) -> int: ...
 
         @overload
-        @type_check  # does nothing (does not know about overload)
-        def foo(x: int) -> None: ...
+        @type_check
+        def foo(x: str) -> str: ...
 
-        def foo(x: int = 0) -> Any:
+        @type_check
+        def foo(x: int | str) -> Any:
             return x
 
-        foo(3.5)
+        foo(3)
+        foo("3.5")
 
     with subtests.test("overload checked"):
 
@@ -1606,14 +1619,20 @@ def test_check_function_wrapping_properties(subtests: pt.Subtests) -> None:
 
     type_checked_foo = type_check(foo)
 
+    with subtests.test("equality"):
+        assert type_checked_foo == foo
+
     with subtests.test("display"):
         assert replace_id(str(type_checked_foo)) == replace_id(str(foo))
 
     with subtests.test("name"):
         assert type_checked_foo.__name__ == foo.__name__  # ty: ignore[missing-attribute]
 
-    with subtests.test("docs"):
-        assert type_checked_foo.__doc__ == foo.__doc__
+    with subtests.test("doc"):
+        assert inspect.getdoc(type_checked_foo) == inspect.getdoc(foo)
 
     with subtests.test("signature"):
         assert inspect.signature(type_checked_foo) == inspect.signature(foo)
+
+    with subtests.test("source"):
+        assert inspect.getsource(type_checked_foo) == inspect.getsource(foo)

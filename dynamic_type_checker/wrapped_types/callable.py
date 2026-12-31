@@ -3,10 +3,12 @@ from __future__ import annotations
 import abc
 import inspect
 import types
-from typing import Self
+from typing import Any, Self, cast
 
 import attrs
+import wrapt
 
+from ..errors import FunctionTypeCheckingError
 from ..utils import FunctionArguments, TypeAnnotation
 from .binding import CallableBinding
 from .wrapped import WrappedType
@@ -52,3 +54,37 @@ class CallableType(WrappedType, abc.ABC):
         if not overloaded_type.overloaded_signatures:
             return overloaded_type.implementation_signature
         return overloaded_type
+
+    def wrap(self, f: types.FunctionType, /) -> types.FunctionType:
+        with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
+            self.validate_default_arguments()
+
+        @wrapt.decorator  # mypy: ignore[arg-type]  # ty: ignore[no-matching-overload]
+        def wrap_decorator(
+            f: types.FunctionType,
+            instance: Any | None,
+            args: tuple[Any, ...],
+            kwargs: dict[str, Any],
+        ) -> types.FunctionType:
+            if getattr(wrapped, "__no_type_check__", False) is True:
+                return f(*args, **kwargs)
+
+            with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
+                if instance is None:
+                    binding = self.bind(
+                        FunctionArguments(args, kwargs)  # mypy: ignore[arg-type]
+                    )
+                else:
+                    binding = self.bind(
+                        FunctionArguments((instance, *args), kwargs)  # mypy: ignore[arg-type]
+                    )
+
+            return_value = f(*args, **kwargs)
+
+            with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
+                binding.validate_return_value(return_value)
+
+            return return_value
+
+        wrapped = cast(types.FunctionType, wrap_decorator(f))
+        return wrapped

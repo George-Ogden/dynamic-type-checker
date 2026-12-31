@@ -1,12 +1,12 @@
 from collections.abc import Callable
-import functools
 import inspect
 import typing
 from typing import Any, Protocol, overload
 import warnings
 
-from .errors import FunctionTypeCheckingError
-from .utils import FunctionArguments, _Missing, quote_value
+import wrapt
+
+from .utils import _Missing, quote_value
 from .warnings import DisabledTypeCheckingWarning
 from .wrapped_types.callable import CallableType
 
@@ -43,7 +43,7 @@ def type_check[**P, R](
     It uses `check_type` under the hood, so both will grow together.
     """
     if f is _Missing:
-        return functools.partial(
+        return wrapt.partial(
             _type_check, _validate_arguments=validate_arguments, _validate_return=validate_return
         )
     return _type_check(f, _validate_arguments=validate_arguments, _validate_return=validate_return)
@@ -74,34 +74,11 @@ def _type_check[**P, R](
             f.__name__, "Trying to type check a function decorated with `@no_type_check`."
         )
         return f
-    signature = CallableType.from_function(
+
+    callable_type = CallableType.from_function(
         f, ignore_parameters=not _validate_arguments, ignore_return=not _validate_return
     )
-
-    with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-        if _validate_arguments:
-            signature.validate_default_arguments()
-
-    @functools.wraps(f)
-    def validate_function(*args: P.args, **kwargs: P.kwargs) -> R:
-        with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-            binding = signature.bind(
-                FunctionArguments(args, kwargs)  # mypy: ignore[arg-type]
-            )
-
-        if _validate_arguments:
-            with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-                binding.validate_arguments()
-
-        return_value = f(*args, **kwargs)
-
-        if _validate_return:
-            with FunctionTypeCheckingError.wrap_auxiliary_error(f, signature):
-                binding.validate_return_value(return_value)
-
-        return return_value
-
-    return validate_function
+    return callable_type.wrap(f)
 
 
 def warn_disabled_type_checking(function_name: str, /, extra_msg: str) -> None:

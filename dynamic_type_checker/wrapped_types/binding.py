@@ -11,7 +11,6 @@ from ..errors.function_checking import (
     FunctionReturnTypeCheckingError,
     InvalidArgument,
     InvalidArguments,
-    NoMatchingOverloadError,
     OverloadReturnTypeCheckingError,
 )
 from ..utils import FunctionArguments
@@ -64,10 +63,6 @@ class CallableBinding(abc.ABC):
     raw_arguments: FunctionArguments
 
     @abc.abstractmethod
-    def validate_arguments(self) -> None:
-        raise NotImplementedError()
-
-    @abc.abstractmethod
     def validate_return_value(self, return_value: object) -> None:
         raise NotImplementedError()
 
@@ -78,6 +73,7 @@ class FunctionBinding(CallableBinding):
     return_annotation: ReturnAnnotation
 
     def validate_arguments(self) -> None:
+        """Sometimes, this is bound to arguments with invalid types. This validates that is not the case."""
         invalid_arguments = self.parameter_bindings.invalid_arguments()
         if invalid_arguments is not None:
             raise FunctionArgumentsTypeCheckingError(invalid_arguments, self.raw_arguments)
@@ -104,19 +100,13 @@ class OverloadBinding:
 @attrs.frozen(slots=True)
 class OverloadedFunctionBinding(CallableBinding):
     implementation_binding: FunctionBinding
-    overload_binding: OverloadBinding | None
-
-    def validate_arguments(self) -> None:
-        self.implementation_binding.validate_arguments()
-        if self.overload_binding is None:
-            raise NoMatchingOverloadError(self.raw_arguments)
+    overload_binding: OverloadBinding
 
     def validate_return_value(self, return_value: object) -> None:
         self.implementation_binding.validate_return_value(return_value)
-        if self.overload_binding is not None:
-            try:
-                self.overload_binding.validate_return_value(return_value)
-            except FunctionReturnTypeCheckingError as e:
-                raise OverloadReturnTypeCheckingError.from_function_error(
-                    e, self.overload_binding.overload_display_index
-                ) from None
+        try:
+            self.overload_binding.validate_return_value(return_value)
+        except FunctionReturnTypeCheckingError as e:
+            raise OverloadReturnTypeCheckingError.from_function_error(
+                e, self.overload_binding.overload_display_index
+            ) from None
