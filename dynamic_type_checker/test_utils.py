@@ -50,6 +50,11 @@ def replace_id(s: str, /, replacement: str = "[ID]") -> str:
     return re.sub(r"\b0x[0-9a-f]{12}\b", replacement, s)
 
 
+def format_error(s: Exception) -> str:
+    """Replace any Python hex ids with the replacement."""
+    return replace_id(str(s)).replace("\n", "↩ ")
+
+
 def a_function(a: int) -> int:
     return a
 

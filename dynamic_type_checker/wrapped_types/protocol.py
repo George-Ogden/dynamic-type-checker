@@ -55,8 +55,8 @@ class ProtocolType(WrappedType):
                 allow_subtyping=True,
             )
         else:
-            signature = CallableType.from_function(f, allow_subtyping=True)
-        return signature.wrap(method_wrapper)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+            signature = CallableType.from_callable(f, allow_subtyping=True)
+        return signature.wrap(method_wrapper)
 
     def check(self, obj: object) -> bool:
         raise NotImplementedError()

@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Callable, Generator, Iterable, Iterator
 import contextlib
 import inspect
-import types
 from typing import TYPE_CHECKING, ClassVar, Self
 
 import attrs
@@ -113,7 +112,7 @@ class InvalidReturnValue:
 class FunctionTypeCheckingError(DynamicTypeCheckingError):
     def __init__(
         self,
-        f: types.FunctionType,
+        f: Callable,
         /,
         typ: CallableType,
         auxiliary_error: FunctionTypeCheckingAuxiliaryError | None = None,
@@ -124,26 +123,23 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
 
     @classmethod
     @contextlib.contextmanager
-    def wrap_auxiliary_error(cls, f: types.FunctionType, /, typ: CallableType) -> Generator[None]:
+    def wrap_auxiliary_error(cls, f: Callable, /, typ: CallableType) -> Generator[None]:
         try:
             yield
         except FunctionTypeCheckingAuxiliaryError as e:
             raise type(e).main_error(f, typ, e) from None
 
     @classmethod
-    def _from_function(
-        cls,
-        f: types.FunctionType,
-        /,
-        auxiliary_error: FunctionTypeCheckingAuxiliaryError | None = None,
+    def _from_callable(
+        cls, f: Callable, /, auxiliary_error: FunctionTypeCheckingAuxiliaryError | None = None
     ) -> Self:
         from ..wrapped_types.callable import CallableType
 
-        return cls(f, CallableType.from_function(f), auxiliary_error)
+        return cls(f, CallableType.from_callable(f), auxiliary_error)
 
     @property
     def function_name(self) -> str:
-        return self.function.__name__
+        return self.function.__qualname__  # ty: ignore[missing-attribute]
 
     @property
     def signature_info(self) -> str:
@@ -168,9 +164,9 @@ class FunctionTypeCheckingError(DynamicTypeCheckingError):
 
 
 class FunctionTypeCheckingAuxiliaryError(DynamicTypeCheckingError):
-    main_error: ClassVar[
-        Callable[[types.FunctionType, CallableType, Self], FunctionTypeCheckingError]
-    ] = FunctionTypeCheckingError
+    main_error: ClassVar[Callable[[Callable, CallableType, Self], FunctionTypeCheckingError]] = (
+        FunctionTypeCheckingError
+    )
 
     def error_components(self, function_name: str) -> tuple[str, ...]:
         return ()
@@ -266,9 +262,9 @@ class OverloadTypeCheckingError(FunctionTypeCheckingError):
 
 
 class OverloadTypeCheckingAuxiliaryError(FunctionTypeCheckingAuxiliaryError):
-    main_error: ClassVar[
-        Callable[[types.FunctionType, CallableType, Self], FunctionTypeCheckingError]
-    ] = OverloadTypeCheckingError
+    main_error: ClassVar[Callable[[Callable, CallableType, Self], FunctionTypeCheckingError]] = (
+        OverloadTypeCheckingError
+    )
 
 
 class OverloadReturnTypeCheckingError(
