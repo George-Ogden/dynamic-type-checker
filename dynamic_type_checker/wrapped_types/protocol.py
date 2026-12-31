@@ -65,4 +65,9 @@ class ProtocolType(WrappedType):
         ):
             raise ProtocolIsInstanceCheckError(self, obj)
 
+        if obj is None:
+            # If we get `None`, the protocol must be empty.
+            # `... is None` is such a common idiom that this avoids breaking.
+            return obj
+
         return self._wrapped_type(obj)  # mypy: ignore[call-arg,return-value]

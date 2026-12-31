@@ -140,8 +140,8 @@ number_letter_subtype = NumberLetterSubtypeImplementation()
         (correct_number_letter, lambda obj: obj.letter(), "x"),
         (correct_number_letter_subclass, lambda obj: obj.number(), 3),
         (correct_number_letter_subclass, lambda obj: obj.letter(), "x"),
-        (partial_number_letter, lambda obj: None, ProtocolIsInstanceCheckError),
-        (missing_number_letter, lambda obj: None, ProtocolIsInstanceCheckError),
+        (partial_number_letter, lambda _: None, ProtocolIsInstanceCheckError),
+        (missing_number_letter, lambda _: None, ProtocolIsInstanceCheckError),
         (instance_number_letter, lambda obj: obj.number(), 7),
         (instance_number_letter, lambda obj: obj.letter(), "v"),
         (invalid_type_number_letter, lambda obj: None, ProtocolIsInstanceCheckError),
@@ -170,6 +170,7 @@ number_letter_subtype = NumberLetterSubtypeImplementation()
             "no",
         ),
         (correct_number_letter, lambda obj: obj("abcd"), 4),
+        (None, lambda _: None, ProtocolIsInstanceCheckError),
     ],
 )
 def test_runtime_checkable_flat_protocol[T](
@@ -222,6 +223,7 @@ and_monoid = AndMonoid()
     "object, validation, expected",
     [
         (additive_monoid, lambda obj: obj.identity(), 0.0),
+        (additive_monoid, AdditiveMonoid.identity, 0.0),
         (additive_monoid, lambda obj: obj.combine(2.0, 3.0), 5.0),
         (additive_monoid, lambda obj: obj.combine(1.0, 1j), 1 + 1j),  # mypy: ignore[arg-type]
         (dividing_monoid, lambda obj: None, ProtocolIsInstanceCheckError),
@@ -270,6 +272,31 @@ def not_callable_protocol_function(name: Sized) -> float:
 )
 def test_callable_protocol[T](object: T, validation: Callable[[T], Any], expected: Any) -> None:
     validate_protocol(CallableProtocol, object, validation, expected)
+
+
+class EmptyProtocol(Protocol): ...
+
+
+@pt.mark.parametrize(
+    "object, validation, expected",
+    [
+        ([], len, 0),
+        pt.param(
+            5,
+            int.is_integer,
+            True,
+            marks=pt.mark.xfail(
+                raises=TypeError, reason="`int.is_integer` uses a built-in descriptor."
+            ),
+        ),
+        (5, lambda n: n.is_integer(), True),
+        (None, lambda n: n is None, True),
+        ("x", str, "x"),
+        (callable_protocol_function, lambda f: f("name"), 4),
+    ],
+)
+def test_empty_protocol[T](object: T, validation: Callable[[T], Any], expected: Any) -> None:
+    validate_protocol(EmptyProtocol, object, validation, expected)
 
 
 @pt.mark.parametrize(
@@ -327,3 +354,10 @@ def test_protocol_wrapping(subtests: pt.Subtests) -> None:
     with subtests.test("source"), pt.raises(TypeError):
         # Cannot get the source of an object.
         inspect.getsource(raw)
+
+    with subtests.test("iteration"):
+        with pt.raises(TypeError):
+            iter(raw)  # mypy: ignore[call-overload]  # ty: ignore[no-matching-overload]
+        with pt.raises(TypeError):
+            iter(wrapped)  # mypy: ignore[call-overload]  # ty: ignore[no-matching-overload]
+        iter(ProtocolType.from_annotation(EmptyProtocol).wrap([]))  # mypy: ignore[union-attr]  # ty: ignore[missing-union-attribute]
