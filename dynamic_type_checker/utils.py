@@ -1,9 +1,9 @@
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from inspect import formatannotation
 import itertools
 import types
 import typing
-from typing import Any, TypeGuard
+from typing import Any, Self, TypeGuard
 
 import attrs
 from attrs import field
@@ -25,6 +25,14 @@ type TypeAnnotation = (
 class FunctionArguments:
     args: tuple[object, ...] = field(converter=tuple, factory=tuple)
     kwargs: frozendict[str, object] = field(converter=frozendict, factory=frozendict)
+
+    @classmethod
+    def from_wrapt_arguments(
+        cls, instance: object | None, args: Sequence[object], kwargs: Mapping[str, object]
+    ) -> Self:
+        if instance is not None:
+            args = (instance, *args)
+        return cls(args, kwargs)  # mypy: ignore[arg-type]
 
     def __str__(self) -> str:
         return f"({str.join(', ', self._format_components())})"

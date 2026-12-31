@@ -64,25 +64,15 @@ class CallableType(WrappedType, abc.ABC):
         with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
             self.validate_default_arguments()
 
-        @wrapt.decorator  # mypy: ignore[arg-type]  # ty: ignore[no-matching-overload]
+        @wrapt.decorator
         def wrap_decorator(
-            f: types.FunctionType,
-            instance: Any | None,
-            args: tuple[Any, ...],
-            kwargs: dict[str, Any],
+            f: Callable, instance: Any | None, args: tuple[Any, ...], kwargs: dict[str, Any]
         ) -> types.FunctionType:
             if getattr(wrapped, "__no_type_check__", False) is True:
                 return f(*args, **kwargs)
 
             with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
-                if instance is None:
-                    binding = self.bind(
-                        FunctionArguments(args, kwargs)  # mypy: ignore[arg-type]
-                    )
-                else:
-                    binding = self.bind(
-                        FunctionArguments((instance, *args), kwargs)  # mypy: ignore[arg-type]
-                    )
+                binding = self.bind(FunctionArguments.from_wrapt_arguments(instance, args, kwargs))
 
             return_value = f(*args, **kwargs)
 
