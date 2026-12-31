@@ -478,6 +478,32 @@ def test_descriptor_protocols[T](object: T, validation: Callable[[T], Any], expe
     validate_protocol(ClassMethodAndStaticMethodProtocol, object, validation, expected)
 
 
+@pt.mark.typed
+def test_clashing_protocols() -> None:
+    class StringProtocol(Protocol):
+        def method(self) -> str:
+            raise NotImplementedError()
+
+    class IntProtocol(Protocol):
+        def method(self) -> int:
+            raise NotImplementedError()
+
+    class CombinedProtocol(StringProtocol, IntProtocol, Protocol): ...  # mypy: ignore[misc]  # ty: ignore[incompatible-method-override]
+
+    class StringImplementer:
+        def method(self) -> str:
+            return "oops"
+
+    class IntImplementer:
+        def method(self) -> int:
+            return 7
+
+    validate_protocol(CombinedProtocol, StringImplementer(), lambda i: i.method(), "oops")
+    validate_protocol(
+        CombinedProtocol, IntImplementer(), lambda i: i.method(), FunctionReturnTypeCheckingError
+    )
+
+
 @pt.mark.parametrize(
     "protocol, object, validation, expected",
     [
