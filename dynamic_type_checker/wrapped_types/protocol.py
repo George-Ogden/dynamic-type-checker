@@ -1,5 +1,6 @@
 import functools
 import types
+import typing
 from typing import Any, Protocol, Self, runtime_checkable
 
 import attrs
@@ -9,7 +10,8 @@ import wrapt
 from ..errors.protocol import ProtocolIsInstanceCheckError
 from ..utils import TypeAnnotation
 from ..wrapped_types import TypeType
-from .signature import Signature
+from .callable import CallableType
+from .overload import OverloadedFunctionType
 from .wrapped import WrappedType
 
 
@@ -40,13 +42,21 @@ class ProtocolType(WrappedType):
 
     def _wrapped_method(self, method_name: str) -> types.FunctionType:
 
+        @functools.wraps(getattr(self.protocol, method_name))
         def method_wrapper(self: ProtocolTypeCheckingProxy, *args: Any, **kwargs: Any) -> Any:
             return getattr(self.__wrapped__, method_name)(*args, **kwargs)
 
-        signature = Signature.from_function(
-            getattr(self.protocol, method_name), allow_subtyping=True
-        )
-        return signature.wrap(method_wrapper)  # mypy: ignore[arg-type]
+        f = getattr(self.protocol, method_name)
+        if f is typing._overload_dummy:  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
+            # Handle the case where overloads are defined without a fallback.
+            signature: CallableType = OverloadedFunctionType.from_name(
+                self.protocol.__module__,
+                f"{self.protocol.__qualname__}.{method_name}",
+                allow_subtyping=True,
+            )
+        else:
+            signature = CallableType.from_function(f, allow_subtyping=True)
+        return signature.wrap(method_wrapper)  # mypy: ignore[arg-type]  # ty: ignore[invalid-argument-type]
 
     def check(self, obj: object) -> bool:
         raise NotImplementedError()
@@ -55,7 +65,17 @@ class ProtocolType(WrappedType):
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
         if isinstance(annotation, type) and typing_extensions.is_protocol(annotation):
             # Create a new protocol to avoid modifying the original one.
-            protocol = runtime_checkable(type(annotation.__name__, (annotation, Protocol), {}))
+            protocol = runtime_checkable(
+                type(
+                    annotation.__name__,
+                    (annotation, Protocol),
+                    dict(
+                        __module__=annotation.__module__,
+                        __qualname__=annotation.__qualname__,
+                        __doc__=annotation.__doc__,
+                    ),
+                )
+            )
             return cls(protocol)
         return None
 

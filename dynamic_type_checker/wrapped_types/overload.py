@@ -1,6 +1,8 @@
+from collections.abc import Callable, Iterable
 import types
+from types import SimpleNamespace
 import typing
-from typing import Self, cast
+from typing import Literal, Self, cast
 
 import attrs
 
@@ -12,7 +14,7 @@ from ..errors.function_checking import (
     OverloadDefaultArgumentsTypeCheckingError,
 )
 from ..utils import FunctionArguments
-from .binding import FunctionBinding, OverloadBinding, OverloadedFunctionBinding
+from .binding import CallableBinding, FunctionBinding, OverloadBinding, OverloadedFunctionBinding
 from .callable import CallableType
 from .signature import Signature
 
@@ -25,6 +27,26 @@ class OverloadedSignature:
     @property
     def display_index(self) -> int:  # one-based index
         return self.index + 1
+
+    @classmethod
+    def from_overloads(
+        cls,
+        overloads: Iterable[Callable],
+        *,
+        ignore_parameters: bool = False,
+        ignore_return: bool = False,
+    ) -> tuple[Self, ...]:
+        return tuple(
+            cls(
+                Signature.from_function(
+                    cast(types.FunctionType, overload),
+                    ignore_parameters=ignore_parameters,
+                    ignore_return=ignore_return,
+                ),
+                i,
+            )
+            for i, overload in enumerate(overloads)
+        )
 
     def __str__(self) -> str:
         return str(self.signature)
@@ -45,6 +67,7 @@ class OverloadedSignature:
 class OverloadedFunctionType(CallableType):
     implementation_signature: Signature
     overloaded_signatures: tuple[OverloadedSignature, ...]
+    allow_subtyping: bool
 
     @classmethod
     def from_function(
@@ -54,38 +77,65 @@ class OverloadedFunctionType(CallableType):
         *,
         ignore_parameters: bool = False,
         ignore_return: bool = False,
+        allow_subtyping: bool = False,
     ) -> Self:
+        if f is typing._overload_dummy:  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
+            raise ValueError(
+                "Trying to look up overloads on an overloaded function with no implementation. Please add an empty implementation."
+            )
         fallback_signature = Signature.from_function(
-            f, ignore_parameters=ignore_parameters, ignore_return=ignore_return
+            f,
+            ignore_parameters=ignore_parameters,
+            ignore_return=ignore_return,
+            allow_subtyping=allow_subtyping,
         )
         overloaded_signatures = (
             ()
             if ignore_parameters
-            else tuple(
-                OverloadedSignature(
-                    Signature.from_function(
-                        cast(types.FunctionType, overload),
-                        ignore_parameters=ignore_parameters,
-                        ignore_return=ignore_return,
-                    ),
-                    i,
-                )
-                for i, overload in enumerate(typing.get_overloads(f))
+            else OverloadedSignature.from_overloads(
+                typing.get_overloads(f),
+                ignore_parameters=ignore_parameters,
+                ignore_return=ignore_return,
             )
         )
-        return cls(fallback_signature.python_signature, fallback_signature, overloaded_signatures)
+        return cls(
+            fallback_signature.python_signature,
+            fallback_signature,
+            overloaded_signatures,
+            allow_subtyping=allow_subtyping,
+        )
+
+    @classmethod
+    def from_name(
+        cls, module_name: str, qualname: str, allow_subtyping: Literal[True] = True
+    ) -> Self:
+        fake_function = SimpleNamespace(__module__=module_name, __qualname__=qualname)
+        fallback_signature = Signature.unchecked()
+        overloaded_signatures = OverloadedSignature.from_overloads(
+            typing.get_overloads(cast(Callable, fake_function))
+        )
+        return cls(
+            fallback_signature.python_signature,
+            fallback_signature,
+            overloaded_signatures,
+            allow_subtyping=allow_subtyping,
+        )
 
     def validate_default_arguments(self) -> None:
         self.implementation_signature.validate_default_arguments()
         for overload in self.overloaded_signatures:
             overload.validate_default_arguments()
 
-    def bind(self, arguments: FunctionArguments, /) -> OverloadedFunctionBinding:
-        return OverloadedFunctionBinding(
-            arguments, self.implementation_signature.bind(arguments), self.bind_overload(arguments)
-        )
+    def bind(self, arguments: FunctionArguments, /) -> CallableBinding:
+        implementation_binding = self.implementation_signature.bind(arguments)
+        overload_binding = self.bind_overload(arguments)
+        if overload_binding is None:
+            if self.allow_subtyping:
+                return implementation_binding
+            raise NoMatchingOverloadError(arguments)
+        return OverloadedFunctionBinding(arguments, implementation_binding, overload_binding)
 
-    def bind_overload(self, arguments: FunctionArguments, /) -> OverloadBinding:
+    def bind_overload(self, arguments: FunctionArguments, /) -> OverloadBinding | None:
         for overload in self.overloaded_signatures:
             try:
                 binding = overload.bind(arguments)
@@ -94,4 +144,4 @@ class OverloadedFunctionType(CallableType):
                 continue
             else:
                 return OverloadBinding(binding, overload.index)
-        raise NoMatchingOverloadError(arguments)
+        return None
