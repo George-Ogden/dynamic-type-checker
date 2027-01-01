@@ -1,6 +1,6 @@
+from collections.abc import Callable
 import functools
 import inspect
-import types
 import typing
 from typing import Protocol, Self, runtime_checkable
 
@@ -51,7 +51,7 @@ class ProtocolType(WrappedType):
             },
         )  # ty: ignore[invalid-explicit-return]
 
-    def _wrapped_method(self, typ: type, method_name: str) -> types.FunctionType:
+    def _wrapped_method(self, typ: type, method_name: str) -> Callable:
         callable_type = self._method_type(method_name)
         method = inspect.getattr_static(typ, method_name)
 

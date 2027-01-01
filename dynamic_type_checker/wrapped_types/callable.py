@@ -3,8 +3,7 @@ from __future__ import annotations
 import abc
 from collections.abc import Callable
 import inspect
-import types
-from typing import Any, Self, cast
+from typing import Any, Self
 
 import attrs
 import wrapt
@@ -60,14 +59,14 @@ class CallableType(WrappedType, abc.ABC):
             return overloaded_type.implementation_signature
         return overloaded_type
 
-    def wrap(self, f: Callable, /) -> types.FunctionType:
+    def wrap[**P, R](self, f: Callable[P, R], /) -> Callable[P, R]:
         with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
             self.validate_default_arguments()
 
         @wrapt.decorator
         def wrap_decorator(
             f: Callable, instance: Any | None, args: tuple[Any, ...], kwargs: dict[str, Any]
-        ) -> types.FunctionType:
+        ) -> Callable:
             if getattr(wrapped, "__no_type_check__", False) is True:
                 return f(*args, **kwargs)
 
@@ -81,5 +80,5 @@ class CallableType(WrappedType, abc.ABC):
 
             return return_value
 
-        wrapped = cast(types.FunctionType, wrap_decorator(f))
+        wrapped = wrap_decorator(f)
         return wrapped
