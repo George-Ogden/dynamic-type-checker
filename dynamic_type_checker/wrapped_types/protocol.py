@@ -29,8 +29,8 @@ class ProtocolType(WrappedType):
         return self.python_type
 
     @property
-    def protocol_attrs(self) -> tuple[str, ...]:
-        return self.protocol.__protocol_attrs__  # mypy: ignore[attr-defined]
+    def protocol_attrs(self) -> frozenset[str]:
+        return typing_extensions.get_protocol_members(self.protocol)
 
     @functools.cached_property
     def _attr_definition_classes(self) -> dict[str, type]:
