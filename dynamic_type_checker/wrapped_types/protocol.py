@@ -1,7 +1,8 @@
 import functools
+import inspect
 import types
 import typing
-from typing import Any, Protocol, Self, runtime_checkable
+from typing import Protocol, Self, runtime_checkable
 
 import attrs
 import typing_extensions
@@ -9,7 +10,6 @@ import wrapt
 
 from ..errors.protocol import ProtocolIsInstanceCheckError
 from ..utils import TypeAnnotation
-from ..wrapped_types import TypeType
 from .callable import CallableType
 from .overload import OverloadedFunctionType
 from .wrapped import WrappedType
@@ -29,34 +29,57 @@ class ProtocolType(WrappedType):
         return self.python_type
 
     @property
-    def protocol_attrs(self) -> tuple[str, ...]:
-        return self.protocol.__protocol_attrs__  # mypy: ignore[attr-defined]
+    def protocol_attrs(self) -> frozenset[str]:
+        return typing_extensions.get_protocol_members(self.protocol)
 
     @functools.cached_property
-    def _wrapped_type[T](self) -> type[T]:
+    def _attr_definition_classes(self) -> dict[str, type]:
+        """The base protocol that defines each attribute of the current protocol."""
+        return {
+            name: base_cls
+            for (name, kind, base_cls, _) in inspect.classify_class_attrs(self.protocol)
+        }
+
+    @functools.cache  # ruff: ignore[cached-instance-method]
+    def _wrapped_type[T](self, typ: type[T]) -> type[T]:
         return type(
             self.protocol.__name__,
             (ProtocolTypeCheckingProxy,),
-            {method_name: self._wrapped_method(method_name) for method_name in self.protocol_attrs},
+            {
+                method_name: self._wrapped_method(typ, method_name)
+                for method_name in self.protocol_attrs
+            },
         )  # ty: ignore[invalid-explicit-return]
 
-    def _wrapped_method(self, method_name: str) -> types.FunctionType:
+    def _wrapped_method(self, typ: type, method_name: str) -> types.FunctionType:
+        callable_type = self._method_type(method_name)
+        method = inspect.getattr_static(typ, method_name)
 
-        @functools.wraps(getattr(self.protocol, method_name))
-        def method_wrapper(self: ProtocolTypeCheckingProxy, *args: Any, **kwargs: Any) -> Any:
-            return getattr(self.__wrapped__, method_name)(*args, **kwargs)
+        if method_name == "__call__":
 
-        f = getattr(self.protocol, method_name)
+            @functools.wraps(method)
+            def call_method(
+                self: ProtocolTypeCheckingProxy, *args: object, **kwargs: object
+            ) -> None:
+                return self.__wrapped__(*args, **kwargs)
+
+            method = call_method
+
+        return callable_type.wrap(method)
+
+    def _method_type(self, method_name: str) -> CallableType:
+        protocol_base = self._attr_definition_classes[method_name]
+        f = inspect.getattr_static(protocol_base, method_name)
+        f = getattr(f, "__func__", f)
+
         if f is typing._overload_dummy:  # mypy: ignore[attr-defined]  # ty: ignore[missing-attribute]
             # Handle the case where overloads are defined without a fallback.
-            signature: CallableType = OverloadedFunctionType.from_name(
-                self.protocol.__module__,
-                f"{self.protocol.__qualname__}.{method_name}",
+            return OverloadedFunctionType.from_name(
+                protocol_base.__module__,
+                f"{protocol_base.__qualname__}.{method_name}",
                 allow_subtyping=True,
             )
-        else:
-            signature = CallableType.from_callable(f, allow_subtyping=True)
-        return signature.wrap(method_wrapper)
+        return CallableType.from_callable(f, allow_subtyping=True)
 
     def check(self, obj: object) -> bool:
         raise NotImplementedError()
@@ -80,7 +103,8 @@ class ProtocolType(WrappedType):
         return None
 
     def wrap[T](self, obj: T, /) -> T:
-        if not TypeType(self.python_type).check(obj) or not all(
+        typ = type(obj)
+        if not issubclass(typ, self.protocol) or not all(
             callable(getattr(obj, name)) for name in self.protocol_attrs
         ):
             raise ProtocolIsInstanceCheckError(self, obj)
@@ -90,4 +114,4 @@ class ProtocolType(WrappedType):
             # `... is None` is such a common idiom that this avoids breaking.
             return obj
 
-        return self._wrapped_type(obj)  # mypy: ignore[call-arg,return-value]
+        return self._wrapped_type(typ)(obj)  # mypy: ignore[arg-type]

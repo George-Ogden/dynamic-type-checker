@@ -30,7 +30,8 @@ def validate_protocol[T](
     )
     assert typ is not None
     with check_for_errors(error) as e:
-        value = validate(typ.wrap(object))
+        wrapped = typ.wrap(object)
+        value = validate(wrapped)
     if isinstance(expected, ProtocolTypeCheckingError):
         assert e.value == expected
     elif isinstance(expected, type):
@@ -146,8 +147,7 @@ number_letter_subtype = NumberLetterSubtypeImplementation()
         (correct_number_letter_subclass, lambda obj: obj.letter(), "x"),
         (partial_number_letter, lambda _: None, ProtocolIsInstanceCheckError),
         (missing_number_letter, lambda _: None, ProtocolIsInstanceCheckError),
-        (instance_number_letter, lambda obj: obj.number(), 7),
-        (instance_number_letter, lambda obj: obj.letter(), "v"),
+        (instance_number_letter, lambda _: None, ProtocolIsInstanceCheckError),
         (invalid_type_number_letter, lambda obj: None, ProtocolIsInstanceCheckError),
         (decorator_number_letter, lambda obj: obj.number(), -5),
         (decorator_number_letter, lambda obj: obj.letter(), "n"),
@@ -384,6 +384,124 @@ class EmptyProtocol(Protocol): ...
 )
 def test_empty_protocol[T](object: T, validation: Callable[[T], Any], expected: Any) -> None:
     validate_protocol(EmptyProtocol, object, validation, expected)
+
+
+class ClassMethodProtocol(Protocol):
+    @classmethod
+    def class_method(cls, x: int) -> str:
+        raise NotImplementedError()
+
+    @classmethod
+    @overload
+    def overloaded_class_method(cls, x: int) -> int:
+        raise NotImplementedError()
+
+    @overload
+    @classmethod
+    def overloaded_class_method(cls, x: str) -> str:
+        raise NotImplementedError()
+
+
+class StaticMethodProtocol(Protocol):
+    @staticmethod
+    def static_method(x: str) -> int:
+        raise NotImplementedError()
+
+    @overload
+    @staticmethod
+    def overloaded_static_method(x: int) -> int:
+        raise NotImplementedError()
+
+    @staticmethod
+    @overload
+    def overloaded_static_method(x: str) -> str:
+        raise NotImplementedError()
+
+
+class ClassMethodAndStaticMethodProtocol(ClassMethodProtocol, StaticMethodProtocol, Protocol): ...
+
+
+class OverloadImplementations:
+    @staticmethod
+    def overloaded_static_method(x: Any) -> str:
+        return str(x)
+
+    @classmethod
+    def overloaded_class_method(cls, x: Any) -> str:
+        return str(x)
+
+
+class CorrectImplementation(OverloadImplementations):
+    @classmethod
+    def class_method(cls, x: int) -> str:
+        return str(x)
+
+    @staticmethod
+    def static_method(x: str) -> int:
+        return len(x)
+
+
+class IncorrectImplementation(OverloadImplementations):
+    @classmethod
+    def class_method(cls, x: int) -> int:
+        return x
+
+    @staticmethod
+    def static_method(x: str) -> str:
+        return x
+
+
+correct = CorrectImplementation()
+incorrect = IncorrectImplementation()
+
+
+@pt.mark.parametrize(
+    "object, validation, expected",
+    [
+        (CorrectImplementation, lambda _: None, ProtocolIsInstanceCheckError),
+        (IncorrectImplementation, lambda _: None, ProtocolIsInstanceCheckError),
+        (correct, lambda c: c.overloaded_static_method("x"), "x"),
+        (correct, lambda c: c.overloaded_class_method("x"), "x"),
+        (correct, lambda c: c.class_method(12), "12"),
+        (correct, lambda c: c.static_method("1"), 1),
+        (incorrect, lambda ic: ic.class_method("12"), "12"),  # mypy: ignore[arg-type]
+        (incorrect, lambda ic: ic.class_method(12), FunctionReturnTypeCheckingError),
+        (incorrect, lambda ic: ic.static_method(1), 1),  # mypy: ignore[arg-type]
+        (incorrect, lambda ic: ic.static_method("1"), FunctionReturnTypeCheckingError),
+        (incorrect, lambda ic: ic.overloaded_static_method("x"), "x"),
+        (incorrect, lambda ic: ic.overloaded_class_method("x"), "x"),
+        (incorrect, lambda ic: ic.overloaded_static_method(12), OverloadReturnTypeCheckingError),
+        (incorrect, lambda ic: ic.overloaded_class_method(12), OverloadReturnTypeCheckingError),
+    ],
+)
+def test_descriptor_protocols[T](object: T, validation: Callable[[T], Any], expected: Any) -> None:
+    validate_protocol(ClassMethodAndStaticMethodProtocol, object, validation, expected)
+
+
+@pt.mark.typed
+def test_clashing_protocols() -> None:
+    class StringProtocol(Protocol):
+        def method(self) -> str:
+            raise NotImplementedError()
+
+    class IntProtocol(Protocol):
+        def method(self) -> int:
+            raise NotImplementedError()
+
+    class CombinedProtocol(StringProtocol, IntProtocol, Protocol): ...  # mypy: ignore[misc]  # ty: ignore[incompatible-method-override]
+
+    class StringImplementer:
+        def method(self) -> str:
+            return "oops"
+
+    class IntImplementer:
+        def method(self) -> int:
+            return 7
+
+    validate_protocol(CombinedProtocol, StringImplementer(), lambda i: i.method(), "oops")
+    validate_protocol(
+        CombinedProtocol, IntImplementer(), lambda i: i.method(), FunctionReturnTypeCheckingError
+    )
 
 
 @pt.mark.parametrize(
