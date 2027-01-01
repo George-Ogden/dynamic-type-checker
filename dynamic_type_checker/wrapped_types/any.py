@@ -1,5 +1,5 @@
 import typing
-from typing import Any, Self
+from typing import Any, Self, TypeGuard
 
 import attrs
 from attrs import field
@@ -13,7 +13,7 @@ from .wrapped import WrappedType
 class AnyType(WrappedType):
     python_type: TypeForm[Any] = field(default=typing.Any)
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[object]:
         return True
 
     @classmethod

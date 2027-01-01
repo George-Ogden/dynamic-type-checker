@@ -4,7 +4,17 @@
 import enum
 import re
 import typing
-from typing import Any, Literal, LiteralString, NoReturn, TypeAlias, TypeAliasType, overload
+from typing import (
+    Any,
+    Literal,
+    LiteralString,
+    NoReturn,
+    Protocol,
+    TypeAlias,
+    TypeAliasType,
+    overload,
+    runtime_checkable,
+)
 
 import typing_extensions
 
@@ -280,6 +290,93 @@ class DuckTuple(tuple[Literal["duck"], ...]):
 class LyingTuple(tuple[object, ...]):
     def __len__(self) -> int:
         return super().__len__() + 1
+
+
+@runtime_checkable
+class RuntimeCheckableFlatProtocol(Protocol):
+    def number(self) -> int:
+        raise NotImplementedError()
+
+    def letter(self) -> str:
+        raise NotImplementedError()
+
+
+class NumberLetterCorrectSubclass(RuntimeCheckableFlatProtocol):
+    def __init__(self, attrs: dict[str, Any] | None = None) -> None:
+        if attrs is None:
+            attrs = {}
+        for k, v in attrs.items():
+            setattr(self, k, v)
+
+    def number(self) -> int:
+        return 3
+
+    def letter(self) -> str:
+        return "x"
+
+    def extra(self) -> None:
+        return None
+
+
+class NumberLetterCorrectImplementation:
+    def number(self) -> int:
+        return 3
+
+    def letter(self) -> str:
+        return "x"
+
+    def __call__(self, x: str) -> int:
+        return len(x)
+
+
+class NumberLetterIncorrectImplementation:
+    def number(self) -> str:
+        return "3"
+
+    def letter(self, word: str) -> str:
+        return word[:1]
+
+
+class NumberLetterPartialImplementation:
+    def number(self) -> int:
+        return 3
+
+
+class NumberLetterMissingImplementation:
+    def other_function(self) -> None: ...
+
+
+class NumberLetterInstanceImplementation:
+    def __init__(self) -> None:
+        self.number = lambda: 7
+        self.letter = lambda: "v"
+
+
+class NumberLetterInvalidTypeImplementation:
+    def __init__(self) -> None:
+        self.number = 7
+        self.letter = "v"
+
+
+class NumberLetterDecoratorImplementation:
+    @classmethod
+    def number(cls) -> int:
+        return -5
+
+    @staticmethod
+    def letter() -> str:
+        return "n"
+
+
+class NumberLetterSubtypeImplementation:
+    def number(self, x: int | str = 0) -> int | str:
+        return x
+
+    def letter(self, x: int | str = "x") -> int | str:
+        return x
+
+
+class EmptyProtocol(Protocol): ...
 
 
 type IntAlias = int

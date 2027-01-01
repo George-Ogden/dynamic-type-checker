@@ -1,6 +1,6 @@
 import types
 import typing
-from typing import Self
+from typing import Self, TypeGuard
 
 import attrs
 from attrs import field
@@ -14,7 +14,7 @@ from .wrapped import WrappedType
 class UnionType(WrappedType):
     types: tuple[WrappedType, ...] = field(converter=tuple)
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[object]:
         return any(wrapped_type.check(obj) for wrapped_type in self.types)
 
     @classmethod

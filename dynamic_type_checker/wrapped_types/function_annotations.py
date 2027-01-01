@@ -1,6 +1,6 @@
 from collections.abc import Iterable, Iterator
 import inspect
-from typing import Any, Literal, Self
+from typing import Any, Literal, Self, TypeGuard
 
 from attr import field
 import attrs
@@ -22,7 +22,7 @@ type ParameterKind = Literal[  # mypy: ignore[valid-type]
 class EmptyAnnotation(WrappedType):
     python_type: type[inspect._empty] = field(default=inspect._empty)
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[object]:
         return True
 
     @classmethod

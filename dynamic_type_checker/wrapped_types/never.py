@@ -1,5 +1,5 @@
 import typing
-from typing import Never, Self
+from typing import Never, Self, TypeGuard
 
 import attrs
 from attrs import field
@@ -13,7 +13,7 @@ from .wrapped import WrappedType
 class NeverType(WrappedType):
     python_type: TypeForm[Never] = field(default=typing.Never)  # mypy: ignore[assignment]
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[typing.Never]:
         return False
 
     @classmethod

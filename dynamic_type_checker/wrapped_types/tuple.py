@@ -1,5 +1,5 @@
 import typing
-from typing import Self
+from typing import Self, TypeGuard
 
 import attrs
 from attrs import field
@@ -21,7 +21,7 @@ class TupleType(WrappedType):
 class HomogeneousTupleType(WrappedType):
     inner: WrappedType
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[tuple]:
         return isinstance(obj, tuple) and all(self.inner.check(item) for item in obj)
 
     @classmethod
@@ -40,7 +40,7 @@ class HeterogeneousTupleType(WrappedType):
     def __len__(self) -> int:
         return len(self.types)
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[tuple]:
         return (
             isinstance(obj, tuple)
             and len(obj) == len(self)

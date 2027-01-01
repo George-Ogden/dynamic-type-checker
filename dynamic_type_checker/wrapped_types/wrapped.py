@@ -1,17 +1,22 @@
 from __future__ import annotations
 
 import abc
-from typing import ClassVar, Self
+from typing import ClassVar, Generic, Self, TypeGuard, cast
 
 import attrs
+from typing_extensions import TypeVar
 
 from ..errors.cyclic_type import prevent_cycles
 from ..errors.nested import _NestedError, _UnnestedError
+from ..errors.wrapping import TypeWrappingError
 from ..utils import TypeAnnotation, format_type
+
+type Wrapped[T] = T
+X = TypeVar("X", default=object)
 
 
 @attrs.frozen(slots=True, repr=True)
-class WrappedType(abc.ABC):
+class WrappedType(abc.ABC, Generic[X]):
     _wrapped_types: ClassVar[list[type[WrappedType]]] = []
     python_type: TypeAnnotation
 
@@ -19,13 +24,24 @@ class WrappedType(abc.ABC):
         return format_type(self.python_type)
 
     @abc.abstractmethod
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[X]:
         """
         Check whether an object belongs to this type.
 
         Unless the settings have changed since the type was validated, this should not generate errors.
         """
         raise NotImplementedError()
+
+    def wrap_unchecked(self, obj: X, /) -> Wrapped[X]:
+        """
+        Add extra checks to the object that may raise type checking errors.
+        """
+        return obj
+
+    def wrap[T](self, obj: T, /) -> Wrapped[T]:
+        if self.check(obj):
+            return cast(T, self.wrap_unchecked(obj))
+        raise TypeWrappingError(self, obj)
 
     @classmethod
     @abc.abstractmethod

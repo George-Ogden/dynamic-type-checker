@@ -1,4 +1,4 @@
-from typing import Self
+from typing import Self, TypeGuard
 
 import attrs
 
@@ -10,7 +10,7 @@ from .wrapped import WrappedType
 class TypeType(WrappedType):
     python_type: type
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[object]:
         return isinstance(obj, self.python_type)
 
     @classmethod

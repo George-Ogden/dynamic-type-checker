@@ -7,6 +7,7 @@ from .function_annotations import EmptyAnnotation
 from .literal import LiteralType
 from .never import NeverType
 from .none import NoneType
+from .protocol import ProtocolType
 from .tuple import HeterogeneousTupleType, HomogeneousTupleType, TupleType
 from .type import TypeType
 from .type_var import BoundTypeVarType, ConstrainedTypeVarType, TypeVarType
@@ -22,6 +23,7 @@ register_wrapped_type(EmptyAnnotation)
 register_wrapped_type(NoneType)
 register_wrapped_type(NeverType)
 register_wrapped_type(TypeVarType)
+register_wrapped_type(ProtocolType)
 register_wrapped_type(TypeType)
 register_wrapped_type(TupleType)
 register_wrapped_type(DisallowedTypes)
@@ -36,6 +38,7 @@ __all__ = [
     "LiteralType",
     "NeverType",
     "NoneType",
+    "ProtocolType",
     "TupleType",
     "TypeAliasType",
     "TypeType",

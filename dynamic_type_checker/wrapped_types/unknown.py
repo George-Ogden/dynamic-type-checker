@@ -1,4 +1,4 @@
-from typing import Self
+from typing import Self, TypeGuard
 
 import attrs
 
@@ -10,7 +10,7 @@ from .wrapped import WrappedType
 
 @attrs.frozen(slots=True, repr=True, str=False)
 class UnknownType(WrappedType):
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[object]:
         match CONFIG.unknown_type_behavior:
             case "allow":
                 return True

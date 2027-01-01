@@ -1,5 +1,5 @@
 import typing
-from typing import Self
+from typing import Self, TypeGuard
 
 import attrs
 import typing_extensions
@@ -12,7 +12,7 @@ from .wrapped import WrappedType
 class TypeAliasType(WrappedType):
     wrapped_type: WrappedType
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[object]:
         return self.wrapped_type.check(obj)
 
     @classmethod

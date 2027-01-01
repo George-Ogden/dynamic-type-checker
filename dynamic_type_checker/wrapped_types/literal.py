@@ -3,7 +3,7 @@ import enum
 import itertools
 import types
 import typing
-from typing import Self
+from typing import Self, TypeGuard
 
 import attrs
 from attrs import field
@@ -51,7 +51,7 @@ class LiteralValue[T: LiteralValueBound]:
 class LiteralType(WrappedType):
     literal_values: tuple[LiteralValue, ...] = field(converter=tuple)
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[LiteralValueBound]:
         return any(value.check(obj) for value in self.literal_values)
 
     @classmethod

@@ -1,5 +1,5 @@
 import typing
-from typing import Self
+from typing import Self, TypeGuard
 
 import attrs
 from attrs import field, validators
@@ -22,7 +22,7 @@ class TypeVarType(WrappedType):
 class BoundTypeVarType(WrappedType):
     bound: WrappedType = field(default=AnyType())
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[object]:
         return self.bound.check(obj)
 
     @classmethod
@@ -39,7 +39,7 @@ class BoundTypeVarType(WrappedType):
 class ConstrainedTypeVarType(WrappedType):
     constraints: tuple[WrappedType, ...] = field(converter=tuple, validator=validators.min_len(1))
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[object]:
         return UnionType(
             self.python_type,
             self.constraints,  # mypy: ignore[arg-type]

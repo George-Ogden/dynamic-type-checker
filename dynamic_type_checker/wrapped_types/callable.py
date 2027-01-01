@@ -3,7 +3,7 @@ from __future__ import annotations
 import abc
 from collections.abc import Callable
 import inspect
-from typing import Any, Self
+from typing import Any, Self, TypeGuard
 
 import attrs
 import wrapt
@@ -15,15 +15,12 @@ from .wrapped import WrappedType
 
 
 @attrs.frozen(slots=True, repr=True, str=False)
-class CallableType(WrappedType, abc.ABC):
+class CallableType(WrappedType[Callable], abc.ABC):
     python_type: inspect.Signature  # mypy: ignore[assignment]  # ty: ignore[incompatible-attribute-override]
 
     @property
     def python_signature(self) -> inspect.Signature:
         return self.python_type
-
-    def check(self, obj: object) -> bool:
-        raise NotImplementedError()
 
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
@@ -59,7 +56,10 @@ class CallableType(WrappedType, abc.ABC):
             return overloaded_type.implementation_signature
         return overloaded_type
 
-    def wrap[**P, R](self, f: Callable[P, R], /) -> Callable[P, R]:
+    def check(self, obj: object) -> TypeGuard[Callable]:
+        return inspect.isfunction(obj) or inspect.ismethoddescriptor(obj)
+
+    def wrap_unchecked[**P, R](self, f: Callable[P, R], /) -> Callable[P, R]:
         with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
             self.validate_default_arguments()
 

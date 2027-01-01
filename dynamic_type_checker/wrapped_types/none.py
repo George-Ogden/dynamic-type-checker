@@ -1,4 +1,4 @@
-from typing import Self
+from typing import Self, TypeGuard
 
 import attrs
 from attrs import field
@@ -11,7 +11,7 @@ from .wrapped import WrappedType
 class NoneType(WrappedType):
     python_type: None = field(default=None)
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[None]:
         return obj is None
 
     @classmethod

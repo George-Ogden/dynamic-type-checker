@@ -1,5 +1,6 @@
 import types
 import typing
+from typing import Never, TypeGuard
 
 import attrs
 
@@ -19,7 +20,7 @@ class DisallowedTypes(WrappedType):
     def __init__(self) -> None:
         raise ValueError("Disallowed type cannot be instantiated.")
 
-    def check(self, obj: object) -> bool:
+    def check(self, obj: object) -> TypeGuard[Never]:
         raise NotImplementedError()
 
     @classmethod

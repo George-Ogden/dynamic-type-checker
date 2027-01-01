@@ -2,7 +2,7 @@ from collections.abc import Callable
 import functools
 import inspect
 import typing
-from typing import Protocol, Self, runtime_checkable
+from typing import Protocol, Self, TypeGuard, runtime_checkable
 
 import attrs
 import typing_extensions
@@ -12,7 +12,7 @@ from ..errors.protocol import ProtocolIsInstanceCheckError
 from ..utils import TypeAnnotation
 from .callable import CallableType
 from .overload import OverloadedFunctionType
-from .wrapped import WrappedType
+from .wrapped import Wrapped, WrappedType
 
 
 class ProtocolTypeCheckingProxy(wrapt.AutoObjectProxy):
@@ -81,9 +81,6 @@ class ProtocolType(WrappedType):
             )
         return CallableType.from_callable(f, allow_subtyping=True)
 
-    def check(self, obj: object) -> bool:
-        raise NotImplementedError()
-
     @classmethod
     def from_annotation(cls, annotation: TypeAnnotation) -> Self | None:
         if isinstance(annotation, type) and typing_extensions.is_protocol(annotation):
@@ -102,16 +99,24 @@ class ProtocolType(WrappedType):
             return cls(protocol)
         return None
 
-    def wrap[T](self, obj: T, /) -> T:
-        typ = type(obj)
-        if not issubclass(typ, self.protocol) or not all(
+    def check(self, obj: object) -> TypeGuard[object]:
+        return issubclass(type(obj), self.protocol) and all(
             callable(getattr(obj, name)) for name in self.protocol_attrs
-        ):
-            raise ProtocolIsInstanceCheckError(self, obj)
+        )
+
+    def wrap_unchecked[T](self, obj: T, /) -> Wrapped[T]:
+        """
+        Add extra checks to the object that may raise type checking errors.
+        """
 
         if obj is None:
             # If we get `None`, the protocol must be empty.
             # `... is None` is such a common idiom that this avoids breaking.
             return obj
 
-        return self._wrapped_type(typ)(obj)  # mypy: ignore[arg-type]
+        return self._wrapped_type(type(obj))(obj)  # mypy: ignore[arg-type]
+
+    def wrap[T](self, obj: T, /) -> Wrapped[T]:
+        if not self.check(obj):
+            raise ProtocolIsInstanceCheckError(self, obj)
+        return self.wrap_unchecked(obj)  # ty: ignore[invalid-explicit-return]
