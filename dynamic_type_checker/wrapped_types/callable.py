@@ -14,6 +14,14 @@ from .binding import CallableBinding
 from .wrapped import WrappedType
 
 
+class FunctionTypeCheckingProxy(wrapt.FunctionWrapper):
+    __dynamic_type_checking_enabled__: bool = True
+
+    def __disable_wrapping__(self) -> Self:
+        self.__dynamic_type_checking_enabled__ = False
+        return self.__wrapped__  # mypy: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+
 @attrs.frozen(slots=True, repr=True, str=False)
 class CallableType(WrappedType[Callable], abc.ABC):
     python_type: inspect.Signature  # mypy: ignore[assignment]  # ty: ignore[incompatible-attribute-override]
@@ -57,17 +65,20 @@ class CallableType(WrappedType[Callable], abc.ABC):
         return overloaded_type
 
     def check(self, obj: object) -> TypeGuard[Callable]:
-        return inspect.isfunction(obj) or inspect.ismethoddescriptor(obj)
+        return inspect.isfunction(obj) or inspect.ismethoddescriptor(obj) or callable(obj)
 
     def wrap_unchecked[**P, R](self, f: Callable[P, R], /) -> Callable[P, R]:
         with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):
             self.validate_default_arguments()
 
-        @wrapt.decorator
+        @wrapt.decorator(proxy=FunctionTypeCheckingProxy)
         def wrap_decorator(
             f: Callable, instance: Any | None, args: tuple[Any, ...], kwargs: dict[str, Any]
         ) -> Callable:
-            if getattr(wrapped, "__no_type_check__", False) is True:
+            if (
+                getattr(wrapped, "__no_type_check__", False) is True
+                or not wrapped.__dynamic_type_checking_enabled__
+            ):
                 return f(*args, **kwargs)
 
             with FunctionTypeCheckingError.wrap_auxiliary_error(f, self):

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import abc
-from typing import ClassVar, Generic, Self, TypeGuard, cast
+from typing import ClassVar, Generic, Protocol, Self, TypeGuard, cast, runtime_checkable
 
 import attrs
 from typing_extensions import TypeVar
@@ -13,6 +13,12 @@ from ..utils import TypeAnnotation, format_type
 
 type Wrapped[T] = T
 X = TypeVar("X", default=object)
+
+
+@runtime_checkable
+class Unwrappable(Protocol):
+    def __disable_wrapping__(self) -> Self:
+        raise NotImplementedError()
 
 
 @attrs.frozen(slots=True, repr=True)

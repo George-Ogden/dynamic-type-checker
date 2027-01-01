@@ -16,8 +16,15 @@ from .wrapped import Wrapped, WrappedType
 
 
 class ProtocolTypeCheckingProxy(wrapt.AutoObjectProxy):
+    __wrapped_attrs__: frozenset[str]
+
     def __repr__(self) -> str:
         return self.__wrapped__.__repr__()
+
+    def __disable_wrapping__(self) -> Self:
+        for attr in self.__wrapped_attrs__:
+            inspect.getattr_static(self, attr).__disable_wrapping__()
+        return self.__wrapped__
 
 
 @attrs.frozen(slots=True, repr=True, str=False)
@@ -45,10 +52,13 @@ class ProtocolType(WrappedType):
         return type(
             self.protocol.__name__,
             (ProtocolTypeCheckingProxy,),
-            {
-                method_name: self._wrapped_method(typ, method_name)
-                for method_name in self.protocol_attrs
-            },
+            dict(
+                {
+                    method_name: self._wrapped_method(typ, method_name)
+                    for method_name in self.protocol_attrs
+                },
+                __wrapped_attrs__=self.protocol_attrs,
+            ),
         )  # ty: ignore[invalid-explicit-return]
 
     def _wrapped_method(self, typ: type, method_name: str) -> Callable:

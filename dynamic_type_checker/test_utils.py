@@ -1,6 +1,7 @@
 # ruff: file-ignore[non-pep695-type-alias]
 # mypy: disable-error-code="misc,valid-type"
 # ty: ignore[invalid-type-form,cyclic-type-alias-definition]
+from collections.abc import Sized
 import enum
 import re
 import typing
@@ -293,7 +294,7 @@ class LyingTuple(tuple[object, ...]):
 
 
 @runtime_checkable
-class RuntimeCheckableFlatProtocol(Protocol):
+class NumberLetterProtocol(Protocol):
     def number(self) -> int:
         raise NotImplementedError()
 
@@ -301,7 +302,7 @@ class RuntimeCheckableFlatProtocol(Protocol):
         raise NotImplementedError()
 
 
-class NumberLetterCorrectSubclass(RuntimeCheckableFlatProtocol):
+class NumberLetterCorrectSubclass(NumberLetterProtocol):
     def __init__(self, attrs: dict[str, Any] | None = None) -> None:
         if attrs is None:
             attrs = {}
@@ -374,6 +375,19 @@ class NumberLetterSubtypeImplementation:
 
     def letter(self, x: int | str = "x") -> int | str:
         return x
+
+
+class CallableProtocol(Protocol):
+    def __call__(self, name: str) -> int:
+        raise NotImplementedError()
+
+
+def callable_protocol_function(name: Sized) -> int:
+    return len(name)
+
+
+def not_callable_protocol_function(name: Sized) -> float:
+    return len(name) + 0.0
 
 
 class EmptyProtocol(Protocol): ...

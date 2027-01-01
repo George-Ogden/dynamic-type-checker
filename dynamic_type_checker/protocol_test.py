@@ -15,6 +15,7 @@ from .errors.function_checking import (
 )
 from .errors.protocol import ProtocolIsInstanceCheckError, ProtocolTypeCheckingError
 from .test_utils import (
+    CallableProtocol,
     EmptyProtocol,
     NumberLetterCorrectImplementation,
     NumberLetterCorrectSubclass,
@@ -24,8 +25,10 @@ from .test_utils import (
     NumberLetterInvalidTypeImplementation,
     NumberLetterMissingImplementation,
     NumberLetterPartialImplementation,
+    NumberLetterProtocol,
     NumberLetterSubtypeImplementation,
-    RuntimeCheckableFlatProtocol,
+    callable_protocol_function,
+    not_callable_protocol_function,
 )
 from .wrapped_types.protocol import ProtocolType
 
@@ -109,7 +112,7 @@ number_letter_subtype = NumberLetterSubtypeImplementation()
 def test_runtime_checkable_flat_protocol[T](
     object: T, validation: Callable[[T], Any], expected: Any
 ) -> None:
-    validate_protocol(RuntimeCheckableFlatProtocol, object, validation, expected)
+    validate_protocol(NumberLetterProtocol, object, validation, expected)
 
 
 class IdentityProtocol(Protocol):
@@ -175,19 +178,6 @@ def test_non_runtime_checkable_nested_protocol[T](
     object: T, validation: Callable[[T], Any], expected: Any
 ) -> None:
     validate_protocol(MonoidProtocol, object, validation, expected)
-
-
-class CallableProtocol(Protocol):
-    def __call__(self, name: str) -> int:
-        raise NotImplementedError()
-
-
-def callable_protocol_function(name: Sized) -> int:
-    return len(name)
-
-
-def not_callable_protocol_function(name: Sized) -> float:
-    return len(name) + 0.0
 
 
 @pt.mark.parametrize(
@@ -460,7 +450,7 @@ def test_instance_is_not_protocol() -> None:
 @pt.mark.typed
 def test_protocol_wrapping(subtests: pt.Subtests) -> None:
     raw = NumberLetterCorrectImplementation()
-    typ = ProtocolType.from_annotation(RuntimeCheckableFlatProtocol)
+    typ = ProtocolType.from_annotation(NumberLetterProtocol)
     assert typ is not None
     wrapped = typ.wrap(raw)
 
